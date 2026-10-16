@@ -59,4 +59,24 @@ describe('parseOrderForm', () => {
     const { errors } = parseOrderForm(fd({ ...base, customer_id: '', ship_name: '', deposit: '0' }), 'delivered', true);
     expect(errors).toEqual([]);
   });
+  it('khách mới gõ tên (customer_id rỗng) → newCustomer', () => {
+    const { input, errors } = parseOrderForm(fd({ ...base, customer_id: '', ship_name: 'Cô Bảy' }), 'delivered', false);
+    expect(errors).toEqual([]); expect(input.newCustomer).toBe(true);
+  });
+  it('gõ "Khách lẻ" → khách lẻ', () => {
+    const { input } = parseOrderForm(fd({ ...base, customer_id: '', ship_name: 'khách lẻ', discount_value: '0', deposit: '1.900.000' }), 'delivered', false);
+    expect(input.newCustomer).toBe(false); expect(input.customerId).toBeNull();
+  });
+  it('khách mới chỉ nhập công nợ cũ, không có sản phẩm → hợp lệ', () => {
+    const { input, errors } = parseOrderForm(fd({ ...base, customer_id: '', ship_name: 'Chú Tám', opening: '2.500.000', variety_id: [''], qty: [''], unit: [''], price: [''] }), 'delivered', false);
+    expect(errors).toEqual([]); expect(input.opening).toBe(2500000); expect(input.items).toEqual([]);
+  });
+  it('khách cũ không sản phẩm → lỗi', () => {
+    const { errors } = parseOrderForm(fd({ ...base, variety_id: [''], qty: [''], unit: [''], price: [''] }), 'delivered', false);
+    expect(errors).toContain('Phải có ít nhất 1 loại giống với số lượng > 0.');
+  });
+  it('công nợ cũ chỉ áp cho khách mới', () => {
+    const { input } = parseOrderForm(fd({ ...base, opening: '999' }), 'delivered', false);
+    expect(input.opening).toBe(0);
+  });
 });

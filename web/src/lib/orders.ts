@@ -17,6 +17,8 @@ export type OrderInput = {
   discount: number;
   deposit: number;
   depositMethod: 'cash' | 'transfer';
+  /** Công nợ cũ của khách MỚI (VNĐ) — chỉ ghi sổ khi newCustomer. */
+  opening: number;
   items: { varietyId: number; qty: number; unit: string; price: number }[];
 };
 
@@ -29,10 +31,14 @@ export function parseOrderForm(f: FormData, status: 'preorder' | 'delivered', is
     .map((v, i) => ({ varietyId: toInt(v), qty: toQty(qtys[i]), unit: String(units[i] ?? '').trim(), price: toInt(prices[i]) }))
     .filter((it) => it.varietyId > 0 && it.qty > 0);
   const rawCustomer = str(f, 'customer_id');
-  const newCustomer = rawCustomer === 'new';
-  const customerId = !newCustomer && toInt(rawCustomer) > 0 ? toInt(rawCustomer) : null;
   const shipName = str(f, 'ship_name');
-  const isWalkIn = customerId === null && !(newCustomer && shipName);
+  const legacyNew = rawCustomer === 'new';
+  const typedId = toInt(rawCustomer);
+  const nameIsWalkIn = !shipName || shipName.toLowerCase() === 'khách lẻ';
+  const newCustomer = legacyNew || (typedId <= 0 && !nameIsWalkIn);
+  const customerId = !newCustomer && typedId > 0 ? typedId : null;
+  const isWalkIn = customerId === null && !newCustomer;
+  const opening = newCustomer ? toInt(f.get('opening')) : 0;
   const discountMode = str(f, 'discount_mode') === 'vnd' ? 'vnd' : 'pct';
   const discountValue = str(f, 'discount_value');
   const { gross } = orderTotals({ discount: 0, items, payments: [] });
@@ -48,10 +54,14 @@ export function parseOrderForm(f: FormData, status: 'preorder' | 'delivered', is
     deliveryMethod: str(f, 'delivery_method') === 'pickup' ? 'pickup' : 'ship',
     note: str(f, 'note'), discountMode, discountValue, discount, deposit,
     depositMethod: str(f, 'deposit_method') === 'transfer' ? 'transfer' : 'cash',
+    opening,
     items,
   };
 
-  if (items.length === 0) errors.push('Phải có ít nhất 1 loại giống với số lượng > 0.');
+  // Khách mới + công nợ cũ + không có sản phẩm = chỉ lưu khách và nợ cũ (hợp lệ).
+  const onlyOpening = newCustomer && opening > 0 && !isEdit;
+  if (items.length === 0 && !onlyOpening) errors.push('Phải có ít nhất 1 loại giống với số lượng > 0.');
+  if (opening < 0) errors.push('Công nợ cũ không được âm.');
   if (newCustomer && !shipName) errors.push('Nhập tên khách mới.');
   if (discount < 0 || discount > gross) errors.push('Giảm giá không được lớn hơn tổng tiền hàng.');
   if (status === 'preorder' && isWalkIn) errors.push('Đặt trước phải chọn hoặc nhập khách hàng.');
@@ -77,8 +87,17 @@ const orderRow = (input: OrderInput, customerId: number | null) => ({
   note: input.note, discount: input.discount,
 });
 
-export async function createOrder(d: DB, input: OrderInput): Promise<number> {
+export type OrderResult = { orderId: number | null; customerId: number | null };
+
+export async function createOrder(d: DB, input: OrderInput): Promise<OrderResult> {
   const customerId = await resolveCustomer(d, input);
+  // Công nợ cũ của khách mới → sổ ghi nợ riêng.
+  if (input.newCustomer && input.opening > 0 && customerId)
+    await d.insert(s.familyLedger).values({
+      customerId, date: input.deliveryDate, kind: 'lend', item: 'Nợ cũ', amount: input.opening,
+    });
+  // Chỉ lưu khách + nợ cũ, không có sản phẩm → không tạo đơn.
+  if (input.items.length === 0) return { orderId: null, customerId };
   // Một batch = một transaction D1. Món & cọc trỏ vào đơn vừa chèn qua max(id).
   // ponytail: max(id) an toàn vì chỉ 1 người dùng; nhiều người ghi đồng thời thì đổi sang id sinh trước.
   const newId = sql`(SELECT max(id) FROM orders)`;
@@ -93,7 +112,7 @@ export async function createOrder(d: DB, input: OrderInput): Promise<number> {
     }));
   await d.batch(stmts as [any, ...any[]]);
   const [row] = await d.select({ id: sql<number>`max(id)` }).from(s.orders);
-  return row.id;
+  return { orderId: row.id, customerId };
 }
 
 export async function updateOrder(d: DB, id: number, input: OrderInput) {
