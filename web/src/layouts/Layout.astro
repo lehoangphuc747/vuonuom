@@ -3,15 +3,32 @@ import '../styles/global.css';
 import Icon from '../components/Icon.astro';
 interface Props { title: string; fit?: boolean }
 const { title, fit = false } = Astro.props;
-// 5 tab chính; các chức năng khác nằm ở lưới trên Trang chủ.
-const nav = [
+const path = Astro.url.pathname;
+// Sidebar (desk): 2 nhóm. Đang chọn = trùng prefix đường dẫn; "/" chỉ khi đúng "/".
+const groups = [
+  { label: 'Hằng ngày', items: [
+    { h: '/', l: 'Trang chủ', i: 'home' },
+    { h: '/hoa-don', l: 'Hóa đơn', i: 'receipt' },
+    { h: '/dat-truoc', l: 'Đặt trước', i: 'calendar' },
+    { h: '/khach-hang', l: 'Khách hàng', i: 'people' },
+  ] },
+  { label: 'Quản lý', items: [
+    { h: '/ton-kho', l: 'Tồn kho', i: 'box' },
+    { h: '/chi-phi', l: 'Chi phí', i: 'wallet' },
+    { h: '/bao-cao', l: 'Báo cáo', i: 'chart' },
+    { h: '/cai-dat', l: 'Cài đặt', i: 'gear' },
+  ] },
+] as const;
+const on = (h: string) => (h === '/' ? path === '/' : path.startsWith(h));
+const addOn = path.startsWith('/giao-hang');
+// Thanh dưới (điện thoại): 5 tab chính; các chức năng khác nằm trên sidebar / lưới Trang chủ.
+const tabs = [
   { h: '/', l: 'Trang chủ', i: 'home', m: (p: string) => p === '/' || ['/ton-kho', '/chi-phi', '/bao-cao', '/cai-dat'].some((x) => p.startsWith(x)) },
   { h: '/hoa-don', l: 'Hóa đơn', i: 'receipt', m: (p: string) => p.startsWith('/hoa-don') },
   { h: '/giao-hang/moi', l: 'Thêm', i: 'plus', m: (p: string) => p.startsWith('/giao-hang') },
   { h: '/dat-truoc', l: 'Đặt trước', i: 'calendar', m: (p: string) => p.startsWith('/dat-truoc') },
   { h: '/khach-hang', l: 'Khách hàng', i: 'people', m: (p: string) => p.startsWith('/khach-hang') },
 ] as const;
-const path = Astro.url.pathname;
 ---
 <!doctype html>
 <html lang="vi">
@@ -19,27 +36,57 @@ const path = Astro.url.pathname;
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title} · Vườn Ươm</title>
+    <script is:inline>
+      try { if (localStorage.getItem('sidebar') === '1') document.documentElement.classList.add('collapsed'); } catch (e) {}
+    </script>
   </head>
   <body class:list={['min-h-screen', fit && 'desk:flex desk:h-dvh desk:min-h-0 desk:flex-col']}>
-    <nav class="fixed inset-x-0 bottom-0 z-10 border-t border-sep bg-bar pb-[env(safe-area-inset-bottom)] backdrop-blur-xl backdrop-saturate-150 print:hidden desk:sticky desk:top-0 desk:bottom-auto desk:order-first desk:border-t-0 desk:border-b desk:pb-0">
-      <div class="mx-auto grid max-w-xl grid-cols-5 desk:flex desk:max-w-none desk:justify-center desk:gap-1 desk:py-1.5">
-        {nav.map((n) => {
-          const on = n.m(path);
+    <aside id="sidebar" class="fixed inset-y-0 left-0 z-10 hidden w-56 flex-col gap-3 overflow-y-auto border-r border-sep bg-bar p-3 backdrop-blur-xl backdrop-saturate-150 print:hidden collapsed:w-16 desk:flex">
+      <div class="flex items-center justify-between gap-2">
+        <span class="truncate px-1 text-[17px] font-semibold collapsed:hidden">Vườn Ươm</span>
+        <button id="sidebar-toggle" type="button" class="grid size-8 shrink-0 place-items-center rounded-lg text-label2 hover:bg-fill" aria-label="Thu gọn thanh bên" title="Thu gọn / mở rộng">
+          <Icon name="chevron" class="size-4 rotate-180 collapsed:rotate-0" />
+        </button>
+      </div>
+      <a href="/giao-hang/moi" title="Thêm đơn" class:list={['btn btn-primary w-full shrink-0 collapsed:px-0', addOn && 'ring-2 ring-accent/40']}>
+        <Icon name="plus" class="size-5 shrink-0" /><span class="collapsed:hidden">Thêm đơn</span>
+      </a>
+      {groups.map((g) => (
+        <nav aria-label={g.label} class="grid gap-1">
+          <span class="px-3 pt-1 text-[11px] font-semibold tracking-wide text-label2 uppercase collapsed:hidden">{g.label}</span>
+          {g.items.map((n) => (
+            <a href={n.h} title={n.l} aria-current={on(n.h) ? 'page' : undefined} class:list={['flex min-h-10 items-center gap-3 rounded-lg px-3 text-[15px] collapsed:justify-center collapsed:px-0', on(n.h) ? 'bg-accent/12 font-semibold text-accent' : 'text-label hover:bg-fill']}>
+              <Icon name={n.i} class="size-5 shrink-0" /><span class="collapsed:hidden">{n.l}</span>
+            </a>
+          ))}
+        </nav>
+      ))}
+    </aside>
+    <nav class="fixed inset-x-0 bottom-0 z-10 border-t border-sep bg-bar pb-[env(safe-area-inset-bottom)] backdrop-blur-xl backdrop-saturate-150 print:hidden desk:hidden">
+      <div class="mx-auto grid max-w-xl grid-cols-5">
+        {tabs.map((n) => {
+          const active = n.m(path);
           return n.i === 'plus' ? (
-            <a href={n.h} class="flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-accent desk:flex-row desk:gap-1.5 desk:rounded-full desk:bg-accent desk:px-4 desk:text-[15px] desk:text-white" aria-current={on ? 'page' : undefined}>
-              <span class="grid size-9 place-items-center rounded-full bg-accent text-white desk:size-auto desk:bg-transparent"><Icon name="plus" class="size-5" /></span>{n.l}
+            <a href={n.h} class="flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-accent" aria-current={active ? 'page' : undefined}>
+              <span class="grid size-9 place-items-center rounded-full bg-accent text-white"><Icon name="plus" class="size-5" /></span>{n.l}
             </a>
           ) : (
-            <a href={n.h} class:list={['flex min-h-12 flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium desk:min-h-11 desk:flex-row desk:gap-1.5 desk:rounded-full desk:px-4 desk:text-[15px]', on ? 'text-accent desk:bg-accent/12' : 'text-label2 desk:text-label desk:hover:bg-fill']} aria-current={on ? 'page' : undefined}>
-              <Icon name={n.i} class="size-6 desk:size-5" />{n.l}
+            <a href={n.h} class:list={['flex min-h-12 flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium', active ? 'text-accent' : 'text-label2']} aria-current={active ? 'page' : undefined}>
+              <Icon name={n.i} class="size-6" />{n.l}
             </a>
           );
         })}
       </div>
     </nav>
-    <main class:list={['mx-auto w-full pb-24 print:max-w-none print:p-0 desk:pb-4', fit ? 'max-w-6xl p-2 desk:min-h-0 desk:flex-1' : 'max-w-5xl p-4']}>
+    <main class:list={['mx-auto w-full pb-24 print:max-w-none print:p-0 desk:pb-4 desk:pl-56 collapsed:desk:pl-16', fit ? 'max-w-6xl p-2 desk:min-h-0 desk:flex-1' : 'max-w-5xl p-4']}>
       <h1 class:list={['print:hidden', fit ? 'sr-only' : 'mb-4 text-[28px] leading-tight font-bold']}>{title}</h1>
       <slot />
     </main>
+    <script is:inline>
+      document.getElementById('sidebar-toggle')?.addEventListener('click', () => {
+        const collapsed = document.documentElement.classList.toggle('collapsed');
+        try { localStorage.setItem('sidebar', collapsed ? '1' : '0'); } catch (e) {}
+      });
+    </script>
   </body>
 </html>

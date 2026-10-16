@@ -3,6 +3,9 @@
 /* Màn hình máy tính đủ cao: các trang "fit" nằm gọn trong 1 khung, không cuộn trang. */
 @custom-variant desk (@media (min-width: 1024px) and (min-height: 600px));
 
+/* Sidebar đang thu gọn (class `collapsed` trên <html>, do script ở đầu Layout.astro bật). */
+@custom-variant collapsed (:where(html.collapsed) &);
+
 /* Token kiểu Apple HIG: tự đổi sáng/tối. Khi in luôn dùng bản sáng. */
 :root {
   --sys-blue: #007aff;

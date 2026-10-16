@@ -30,7 +30,7 @@ const tiles = [
 ---
 <Layout title="Trang chủ">
   <p class="mb-4 text-sm text-label2">Hôm nay {dmy(d0)} · {lunarLabel(d0)}</p>
-  <section class="card mb-4 grid grid-cols-4 gap-y-4 sm:grid-cols-5 lg:grid-cols-8">
+  <section class="card mb-4 grid grid-cols-4 gap-y-4 sm:grid-cols-5 lg:grid-cols-8 desk:hidden">
     {tiles.map((t) => (
       <a href={t.h} class="flex flex-col items-center gap-1.5 text-center text-[12px] font-medium active:opacity-60">
         <span class:list={['grid size-14 place-items-center rounded-[16px] text-white shadow-sm', t.c]}><Icon name={t.i} class="size-7" /></span>{t.l}
