@@ -2,6 +2,7 @@
   "name": "vuonuom",
   "compatibility_date": "2026-10-01",
   "workers_dev": true,
+  "preview_urls": false,
   "d1_databases": [
     { "binding": "DB", "database_name": "vuonuom", "database_id": "18d5ec8f-b5eb-4ae9-abd6-3b7addb9d63e", "migrations_dir": "migrations" }
   ]
