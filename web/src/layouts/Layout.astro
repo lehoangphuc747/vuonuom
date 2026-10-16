@@ -44,7 +44,7 @@ const tabs = [
     <aside id="sidebar" class="fixed inset-y-0 left-0 z-10 hidden w-56 flex-col gap-3 overflow-y-auto border-r border-sep bg-bar p-3 backdrop-blur-xl backdrop-saturate-150 print:hidden collapsed:w-16 desk:flex">
       <div class="flex items-center justify-between gap-2">
         <span class="truncate px-1 text-[17px] font-semibold collapsed:hidden">Vườn Ươm</span>
-        <button id="sidebar-toggle" type="button" class="grid size-8 shrink-0 place-items-center rounded-lg text-label2 hover:bg-fill" aria-label="Thu gọn thanh bên" title="Thu gọn / mở rộng">
+        <button id="sidebar-toggle" type="button" class="grid size-8 shrink-0 place-items-center rounded-lg text-label2 hover:bg-fill" aria-controls="sidebar" aria-expanded="true" aria-label="Thu gọn thanh bên" title="Thu gọn / mở rộng">
           <Icon name="chevron" class="size-4 rotate-180 collapsed:rotate-0" />
         </button>
       </div>
@@ -83,10 +83,18 @@ const tabs = [
       <slot />
     </main>
     <script is:inline>
-      document.getElementById('sidebar-toggle')?.addEventListener('click', () => {
+      const toggle = document.getElementById('sidebar-toggle');
+      const syncToggle = () => {
+        const collapsed = document.documentElement.classList.contains('collapsed');
+        toggle?.setAttribute('aria-expanded', String(!collapsed));
+        toggle?.setAttribute('aria-label', collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên');
+      };
+      toggle?.addEventListener('click', () => {
         const collapsed = document.documentElement.classList.toggle('collapsed');
         try { localStorage.setItem('sidebar', collapsed ? '1' : '0'); } catch (e) {}
+        syncToggle();
       });
+      syncToggle();
     </script>
   </body>
 </html>

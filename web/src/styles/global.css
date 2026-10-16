@@ -1,7 +1,8 @@
 @import "tailwindcss";
 
 /* Màn hình máy tính đủ cao: các trang "fit" nằm gọn trong 1 khung, không cuộn trang. */
-@custom-variant desk (@media (min-width: 1024px) and (min-height: 600px));
+/* `screen` để mọi style desk: không lọt vào bản in (khổ in rộng vẫn có thể >=1024px). */
+@custom-variant desk (@media screen and (min-width: 1024px) and (min-height: 600px));
 
 /* Sidebar đang thu gọn (class `collapsed` trên <html>, do script ở đầu Layout.astro bật). */
 @custom-variant collapsed (:where(html.collapsed) &);
