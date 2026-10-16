@@ -68,7 +68,9 @@ export const stockMoves = sqliteTable('stock_moves', {
   qty: real('qty').notNull(),
   kind: text('kind', { enum: ['import', 'propagate', 'adjust'] }).notNull(),
   note: text('note').notNull().default(''),
-  expenseId: integer('expense_id').references(() => expenses.id, { onDelete: 'cascade' }),
+  // Liên kết mềm tới expenses (công cắm vỉ). Cố ý KHÔNG đặt khóa ngoại: khóa ngoại
+  // sẽ làm hỏng batch "thay toàn bộ dữ liệu" của /api/backup (xem schema.test.ts).
+  expenseId: integer('expense_id'),
   createdAt: createdAt(),
 });
 

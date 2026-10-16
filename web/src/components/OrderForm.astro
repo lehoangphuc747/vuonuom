@@ -306,8 +306,11 @@ const walkIn = v.customerId === null && !v.newCustomer;
   });
   nameEl.addEventListener('input', () => syncCustomer(true));
 
-  // Ngày giao = ngày lập khi tạo mới.
-  if (!isEdit) $('#order_date').addEventListener('change', (e) => { $('#order_date').value = (e.target as HTMLInputElement).value; });
+  // Ngày giao = ngày lập khi tạo mới (DateInput bắn `change` từ input ẩn delivery_date).
+  if (!isEdit) form.addEventListener('change', (e) => {
+    const t = e.target as HTMLInputElement;
+    if (t?.name === 'delivery_date') ($('#order_date') as HTMLInputElement).value = t.value;
+  });
 
   document.querySelector('#clear-form')?.addEventListener('click', () => {
     if (confirm('Xóa hết thông tin đang nhập?')) location.assign(location.pathname);

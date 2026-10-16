@@ -15,4 +15,10 @@ export async function setPaid(d: DB, expenseId: number, paid: boolean) {
   await d.batch(stmts as [any, ...any[]]);
 }
 
-export const isPaid = (e: { payments: { amount: number }[] }) => e.payments.length > 0;
+/**
+ * Trạng thái thanh toán của 1 khoản chi (theo §3 của plan): "Đã thanh toán" khi
+ * tổng các dòng `expense_payments` đã bằng `total`; trả một phần vẫn là chưa.
+ * Dùng chung cho cắm vỉ / dọn vỉ / vật tư.
+ */
+export const isPaid = (e: { total: number; payments: { amount: number }[] }) =>
+  e.payments.length > 0 && e.payments.reduce((a, p) => a + p.amount, 0) >= e.total;
