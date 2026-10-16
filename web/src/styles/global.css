@@ -61,7 +61,7 @@
 @layer components {
   .btn { @apply inline-flex min-h-11 items-center justify-center gap-1 rounded-xl bg-fill px-4 text-[15px] font-semibold text-accent transition active:scale-[0.97] active:opacity-70; }
   .btn-primary { @apply bg-accent text-white; }
-  .btn-danger { @apply bg-red/12 text-red; }
+  .btn-danger { @apply bg-fill text-red; }
   .input { @apply min-h-11 w-full rounded-xl border-0 bg-fill px-3 text-base text-label placeholder:text-label2 focus:ring-2 focus:ring-accent focus:outline-none; }
   .label { @apply mb-1 block text-[13px] font-medium text-label2; }
   .card { @apply rounded-[18px] bg-bg p-4; }
@@ -73,5 +73,5 @@
   .fld > .label { @apply desk:mb-0; }
   .fit-form .input { @apply desk:min-h-9 desk:text-sm; }
   .fit-form .btn { @apply desk:min-h-10; }
-  .err { @apply rounded-xl bg-red/12 p-3 text-sm text-red; }
+  .err { @apply rounded-xl bg-bg p-3 text-sm font-medium text-red ring-1 ring-red; }
 }

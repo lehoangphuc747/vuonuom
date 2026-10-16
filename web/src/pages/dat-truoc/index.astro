@@ -28,7 +28,7 @@ const d0 = today();
     {list.map((o) => {
       const t = orderTotals(o);
       return (
-        <a href={`/hoa-don/${o.id}`} class:list={['card block hover:ring-2 hover:ring-accent', o.deliveryDate < d0 && 'border-red/40 bg-red/10']}>
+        <a href={`/hoa-don/${o.id}`} class:list={['card block hover:ring-2 hover:ring-accent', o.deliveryDate < d0 && 'ring-2 ring-red']}>
           <div class="flex flex-wrap justify-between gap-2">
             <strong>{o.shipName}</strong>
             <span>Giao {dmy(o.deliveryDate)} <span class="text-xs text-label2">({lunarLabel(o.deliveryDate)})</span></span>

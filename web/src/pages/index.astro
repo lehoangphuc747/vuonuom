@@ -46,7 +46,7 @@ const tiles = [
     <h2 class="mb-2 font-semibold">Đặt trước cần giao trong 7 ngày</h2>
     <ul class="grid gap-2">
       {upcoming.map((o) => (
-        <li><a class:list={['block rounded-lg border p-2 hover:ring-2 hover:ring-accent', o.deliveryDate < d0 ? 'border-red/40 bg-red/10' : 'border-sep']} href={`/hoa-don/${o.id}`}>
+        <li><a class:list={['block rounded-lg border p-2 hover:ring-2 hover:ring-accent', o.deliveryDate < d0 ? 'border-red border-2' : 'border-sep']} href={`/hoa-don/${o.id}`}>
           <b>{dmy(o.deliveryDate)}</b> · {o.shipName} · {o.items.map((i) => `${vname.get(i.varietyId)} ${i.qty} ${i.unit}`).join(', ')} · còn <Money value={orderTotals(o).due} /></a></li>
       ))}
       {upcoming.length === 0 && <li class="text-label2">Không có.</li>}
