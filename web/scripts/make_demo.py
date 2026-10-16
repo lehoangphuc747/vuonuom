@@ -34,10 +34,10 @@ for n, p, a in customers:
     out.append(f"INSERT INTO customers (name, phone, address) VALUES ({q(n)}, {q(p)}, {q(a)});")
 cid = lambda n: f"(SELECT id FROM customers WHERE name = {q(n)})"
 
-# Kho: nhập + cắm thêm theo tháng
+# Kho: nhập giống theo tháng (cắm vỉ nay nằm ở chi phí 'labor' bên dưới)
 for m in range(1, 11):
     for name in V:
-        out.append(f"INSERT INTO stock_moves (date, variety_id, qty, kind, note) VALUES ('2026-{m:02d}-02', {vid(name)}, {random.choice([80, 100, 120])}, 'propagate', 'Cắm đợt tháng {m}');")
+        out.append(f"INSERT INTO stock_moves (date, variety_id, qty, kind, note) VALUES ('2026-{m:02d}-02', {vid(name)}, {random.choice([80, 100, 120])}, 'import', 'Nhập giống đợt tháng {m}');")
 out.append(f"INSERT INTO stock_moves (date, variety_id, qty, kind, note) VALUES ('2026-01-05', {vid('Makoto')}, 300, 'import', 'Mua giống đầu vụ');")
 out.append(f"INSERT INTO stock_moves (date, variety_id, qty, kind, note) VALUES ('2026-09-30', {vid('Cúc pha lê')}, -12, 'adjust', 'Kiểm kê: hư do mưa');")
 
@@ -87,11 +87,17 @@ order("cancelled", "Cô Sáu Hoa", -40, [("Cúc pha lê", 10)], [], note="")
 out.append("UPDATE orders SET cancelled_at = " + q(d(-41)) + ", cancel_reason = 'Khách đổi ý' WHERE status = 'cancelled';")
 
 # Chi phí khác
+# Công cắm vỉ: qty = số Vỉ, đơn giá theo Vỉ; mỗi dòng kèm 1 phiếu nhập kho
+# propagate (cây cắm xong vào kho) trỏ về đúng dòng chi phí qua expense_id.
 exp = [
-    ("labor", -150, "Công cắm cành đợt 1", 12, "Công", 300000, "Tổ chị Hạnh", 1), ("labor", -60, "Công cắm cành đợt 2", 10, "Công", 300000, "Tổ chị Hạnh", 0.5),
-    ("labor", -10, "Công tưới, làm cỏ", 6, "Công", 280000, "Anh Lộc", 0), ("contractor", -120, "Làm nhà màng 500m²", None, "", None, "Đội anh Quang", 0.7),
-    ("contractor", -30, "Lắp hệ thống tưới phun", None, "", None, "Cty Nông Phát", 1), ("other", -90, "Tiền điện quý 3", None, "", None, "EVN", 1),
-    ("other", -20, "Xăng xe giao hàng", 40, "Lít", 24000, "", 1), ("supply", -25, "Phân bón NPK", 10, "Bao", 450000, "Đại lý Tấn Lộc", 0.4),
+    ("labor", -150, "Công cắm vỉ", 40, "Vỉ", random.randint(1500, 2500), "Tổ chị Hạnh", 1),
+    ("labor", -60, "Công cắm vỉ", 35, "Vỉ", random.randint(1500, 2500), "Tổ chị Hạnh", 0.5),
+    ("labor", -10, "Công cắm vỉ", 25, "Vỉ", random.randint(1500, 2500), "Anh Lộc", 0),
+    ("contractor", -120, "Làm nhà màng 500m²", None, "", None, "Đội anh Quang", 0.7),
+    ("contractor", -30, "Lắp hệ thống tưới phun", None, "", None, "Cty Nông Phát", 1),
+    ("other", -90, "Tiền điện quý 3", None, "", None, "EVN", 1),
+    ("other", -20, "Xăng xe giao hàng", 40, "Lít", 24000, "", 1),
+    ("supply", -25, "Phân bón NPK", 10, "Bao", 450000, "Đại lý Tấn Lộc", 0.4),
 ]
 totals = {"Làm nhà màng 500m²": 85000000, "Lắp hệ thống tưới phun": 12500000, "Tiền điện quý 3": 3200000}
 for cat, day, item, qty, unit, price, vendor, paid in exp:
@@ -99,6 +105,8 @@ for cat, day, item, qty, unit, price, vendor, paid in exp:
     out.append(f"INSERT INTO expenses (category, date, item, qty, unit, price, total, vendor) VALUES ({q(cat)}, {q(d(day))}, {q(item)}, {q(qty)}, {q(unit)}, {q(price)}, {total}, {q(vendor)});")
     if paid:
         out.append(f"INSERT INTO expense_payments (expense_id, date, amount, note) VALUES ((SELECT max(id) FROM expenses), {q(d(day))}, {round(total * paid)}, '');")
+    if cat == "labor":
+        out.append(f"INSERT INTO stock_moves (date, variety_id, qty, kind, note, expense_id) VALUES ({q(d(day))}, {vid(random.choice(list(V)))}, {random.randint(10, 30)}, 'propagate', 'Cắm vỉ', (SELECT max(id) FROM expenses));")
 
 # Sổ Ba mẹ
 for day, kind, item, amount, method in [(-200, "lend", "Thuốc trừ sâu", 20000000, "Tiền mặt"), (-120, "lend", "Giống Makoto", 8500000, "Chuyển khoản"),
