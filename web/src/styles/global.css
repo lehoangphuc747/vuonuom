@@ -62,5 +62,5 @@
   .fld { @apply block md:grid md:grid-cols-[10rem_1fr] md:items-center md:gap-2; }
   .fld > .label { @apply md:mb-0; }
   /* Tailwind v4 không cho @apply một class component khác, nên chép lại utilities của .btn. */
-  .menu-btn { @apply inline-flex select-none items-center justify-center gap-2 border border-xl-line bg-white px-4 font-bold text-black shadow-[1px_1px_0_#808080] active:translate-y-px active:shadow-none disabled:opacity-40 min-h-28 text-2xl md:min-h-40 md:text-5xl; }
+  .menu-btn { @apply inline-flex select-none items-center justify-center gap-2 border border-xl-line bg-white px-4 font-bold text-black shadow-[1px_1px_0_#808080] active:translate-y-px active:shadow-none disabled:opacity-40 min-h-24 text-[28px] md:min-h-40 md:text-5xl; }
 }

@@ -1,55 +1,20 @@
 ---
 import Layout from '../layouts/Layout.astro';
-import Money from '../components/Money.astro';
-import Icon from '../components/Icon.astro';
-import { db } from '../lib/db';
-import * as s from '../db/schema';
-import { loadOrders } from '../lib/queries';
-import { allCustomerDebt, orderTotals, stockByVariety } from '../lib/calc';
-import { dmy, today } from '../lib/format';
-import { lunarLabel } from '../lib/lunar';
+import { today, dmy } from '../lib/format';
+import { solarToLunar } from '../lib/lunar';
 
-const d = db();
-const [orders, varieties, moves, ledgerRows] = await Promise.all([loadOrders(d), d.select().from(s.varieties), d.select().from(s.stockMoves), d.select().from(s.familyLedger)]);
-const totalDebt = allCustomerDebt(orders, ledgerRows);
-const stock = stockByVariety(moves, orders);
 const d0 = today();
-const in7 = new Date(Date.parse(d0) + 7 * 86400_000).toISOString().slice(0, 10);
-const upcoming = orders.filter((o) => o.status === 'preorder' && o.deliveryDate <= in7).sort((a, b) => a.deliveryDate.localeCompare(b.deliveryDate));
-const vname = new Map(varieties.map((v) => [v.id, v.name]));
-const tiles = [
-  { h: '/giao-hang/moi', l: 'Thêm đơn', i: 'plus', c: 'bg-accent' },
-  { h: '/dat-truoc/moi', l: 'Đặt trước', i: 'calendar', c: 'bg-[#5856d6]' },
-  { h: '/hoa-don', l: 'Hóa đơn', i: 'receipt', c: 'bg-[#ff2d55]' },
-  { h: '/khach-hang', l: 'Khách hàng', i: 'people', c: 'bg-[#32ade6]' },
-  { h: '/ton-kho', l: 'Tồn kho', i: 'box', c: 'bg-green' },
-  { h: '/chi-phi', l: 'Chi phí', i: 'wallet', c: 'bg-orange' },
-  { h: '/bao-cao', l: 'Báo cáo', i: 'chart', c: 'bg-[#af52de]' },
-  { h: '/cai-dat', l: 'Cài đặt', i: 'gear', c: 'bg-[#8e8e93]' },
-] as const;
+const [y, m, d] = d0.split('-').map(Number);
+const l = solarToLunar(d, m, y);
+const p2 = (n: number) => String(n).padStart(2, '0');
 ---
-<Layout title="Trang chủ">
-  <p class="mb-4 text-sm text-label2">Hôm nay {dmy(d0)} · {lunarLabel(d0)}</p>
-  <section class="card mb-4 grid grid-cols-4 gap-y-4 sm:grid-cols-5 lg:grid-cols-8 desk:hidden">
-    {tiles.map((t) => (
-      <a href={t.h} class="flex flex-col items-center gap-1.5 text-center text-[12px] font-medium active:opacity-60">
-        <span class:list={['grid size-14 place-items-center rounded-[16px] text-white shadow-sm', t.c]}><Icon name={t.i} class="size-7" /></span>{t.l}
-      </a>
-    ))}
-  </section>
-  <section class="mb-4 grid gap-3 sm:grid-cols-2">
-    <div class="card"><span class="label">Khách còn nợ</span><Money value={totalDebt} class="text-2xl font-bold text-orange" /></div>
-    <div class="card"><span class="label">Có thể bán</span>
-      <ul class="text-sm">{varieties.filter((v) => v.active).map((v) => <li class="flex justify-between"><span>{v.name}</span><b>{stock.get(v.id)?.available ?? 0} {v.unit}</b></li>)}</ul></div>
-  </section>
-  <section class="card">
-    <h2 class="mb-2 font-semibold">Đặt trước cần giao trong 7 ngày</h2>
-    <ul class="grid gap-2">
-      {upcoming.map((o) => (
-        <li><a class:list={['block rounded-lg border p-2 hover:ring-2 hover:ring-accent', o.deliveryDate < d0 ? 'border-red border-2' : 'border-sep']} href={`/hoa-don/${o.id}`}>
-          <b>{dmy(o.deliveryDate)}</b> · {o.shipName} · {o.items.map((i) => `${vname.get(i.varietyId)} ${i.qty} ${i.unit}`).join(', ')} · còn <Money value={orderTotals(o).due} /></a></li>
-      ))}
-      {upcoming.length === 0 && <li class="text-label2">Không có.</li>}
-    </ul>
-  </section>
+<Layout title="Vườn Ươm" home>
+  <div class="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
+    <a href="/giao-hang" class="menu-btn btn-green">Giao Hàng</a>
+    <a href="/tim-kiem" class="menu-btn btn-cyan">Tìm Kiếm</a>
+    <a href="/nhan-cong" class="menu-btn btn-yellow">Nhân công</a>
+    <a href="/khac" class="menu-btn btn-peach">Khác</a>
+    <a href="/cdn-cgi/access/logout" class="menu-btn btn-pink md:col-span-2">Đăng xuất</a>
+  </div>
+  <p class="mt-4 text-sm text-label2">Hôm nay {dmy(d0)} · {p2(l.day)}/{p2(l.month)} Âm lịch</p>
 </Layout>
