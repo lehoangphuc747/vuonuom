@@ -13,8 +13,9 @@ TODAY = dt.date(2026, 10, 16)
 q = lambda v: "NULL" if v is None else "'" + str(v).replace("'", "''") + "'"
 d = lambda n: (TODAY + dt.timedelta(days=n)).isoformat()
 out = [
-    "DELETE FROM payments;", "DELETE FROM order_items;", "DELETE FROM orders;", "DELETE FROM customers;",
-    "DELETE FROM stock_moves;", "DELETE FROM family_ledger;",
+    "DELETE FROM payments;", "DELETE FROM order_items;", "DELETE FROM orders;", "DELETE FROM family_ledger;",
+    "DELETE FROM customers;", "DELETE FROM stock_moves;",
+    "DELETE FROM sqlite_sequence WHERE name IN ('payments','order_items','orders','family_ledger','customers','stock_moves');",
     "DELETE FROM expense_payments WHERE expense_id IN (SELECT id FROM expenses WHERE category <> 'supply');",
     "DELETE FROM expenses WHERE category <> 'supply';",
     "INSERT OR IGNORE INTO varieties (name, unit, default_price) VALUES ('Cúc pha lê', 'Thiên', 220000), ('Cúc vàng Đà Lạt', 'Thiên', 170000);",
@@ -27,6 +28,7 @@ customers = [
     ("Chú Năm Phát", "0987345678", "Đức Trọng"), ("Cô Sáu Hoa", "0933456789", "Trại Mát, Đà Lạt"),
     ("Anh Bảy Tài", "0976567890", "Ka Đô, Đơn Dương"), ("HTX Hoa Thái Phiên", "0263382211", "Phường 12, Đà Lạt"),
     ("Vườn hoa Minh Tâm", "0909111222", "Xuân Thọ, Đà Lạt"), ("Chị Hai Mai", "0944222333", "Đơn Dương"),
+    ("Ba mẹ", "", "Đơn Dương"),
 ]
 for n, p, a in customers:
     out.append(f"INSERT INTO customers (name, phone, address) VALUES ({q(n)}, {q(p)}, {q(a)});")
@@ -102,7 +104,7 @@ for cat, day, item, qty, unit, price, vendor, paid in exp:
 for day, kind, item, amount, method in [(-200, "lend", "Thuốc trừ sâu", 20000000, "Tiền mặt"), (-120, "lend", "Giống Makoto", 8500000, "Chuyển khoản"),
                                         (-90, "collect", "Ba mẹ thu hộ tiền hoa", 6000000, "Tiền mặt"), (-60, "repay", "Ba mẹ trả", 10000000, "Chuyển khoản"),
                                         (-15, "repay", "Ba mẹ trả", 5000000, "Tiền mặt")]:
-    out.append(f"INSERT INTO family_ledger (date, kind, item, amount, method) VALUES ({q(d(day))}, {q(kind)}, {q(item)}, {amount}, {q(method)});")
+    out.append(f"INSERT INTO family_ledger (customer_id, date, kind, item, amount, method) VALUES ({cid('Ba mẹ')}, {q(d(day))}, {q(kind)}, {q(item)}, {amount}, {q(method)});")
 
 sys.stdout.reconfigure(encoding="utf-8")
 print("\n".join(out))

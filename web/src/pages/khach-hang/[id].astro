@@ -3,10 +3,12 @@ import Layout from '../../layouts/Layout.astro';
 import Money from '../../components/Money.astro';
 import { db } from '../../lib/db';
 import * as s from '../../db/schema';
-import { eq, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { loadOrders } from '../../lib/queries';
-import { allocateFifo, customerDebt, orderTotals } from '../../lib/calc';
-import { dmy, today, toInt, vnd } from '../../lib/format';
+import { allocateFifo, customerDebt, customerTotalDebt, familyBalance, orderTotals } from '../../lib/calc';
+import { dmy, today, toInt, toQty, vnd } from '../../lib/format';
+
+const KIND = { lend: 'Ghi nợ thêm', collect: 'Thu hộ mình', repay: 'Trả nợ' } as const;
 
 const d = db();
 const id = toInt(Astro.params.id);
@@ -14,26 +16,33 @@ const [c] = await d.select().from(s.customers).where(eq(s.customers.id, id));
 if (!c) return new Response('Không tìm thấy khách', { status: 404 });
 let error = '';
 let orders = (await loadOrders(d)).filter((o) => o.customerId === id);
+let ledgerRows = await d.select().from(s.familyLedger)
+  .where(eq(s.familyLedger.customerId, id)).orderBy(desc(s.familyLedger.date), desc(s.familyLedger.id));
 
 if (Astro.request.method === 'POST') {
   const f = await Astro.request.formData();
   const a = String(f.getAll('_action').at(-1)); // nút bấm (vd Xóa) ghi đè _action ẩn
+  const str = (k: string) => String(f.get(k) ?? '').trim();
   if (a === 'edit') {
     await d.update(s.customers).set({
-      name: String(f.get('name') ?? '').trim() || c.name, phone: String(f.get('phone') ?? '').trim(),
-      address: String(f.get('address') ?? '').trim(), note: String(f.get('note') ?? '').trim(), updatedAt: sql`(datetime('now'))`,
+      name: str('name') || c.name, phone: str('phone'),
+      address: str('address'), note: str('note'), updatedAt: sql`(datetime('now'))`,
     }).where(eq(s.customers.id, id));
     return Astro.redirect(`/khach-hang/${id}`);
   }
   if (a === 'delete') {
-    if (orders.length) error = `Khách có ${orders.length} đơn hàng nên không xóa được (sẽ làm mất lịch sử công nợ). Có thể sửa tên/SĐT nếu nhập nhầm.`;
-    else { await d.delete(s.customers).where(eq(s.customers.id, id)); return Astro.redirect('/khach-hang'); }
+    if (orders.length || ledgerRows.length) {
+      const parts: string[] = [];
+      if (orders.length) parts.push(`${orders.length} đơn hàng`);
+      if (ledgerRows.length) parts.push(`${ledgerRows.length} dòng sổ ghi nợ riêng`);
+      error = `Khách còn ${parts.join(' và ')} nên không xóa được (sẽ làm mất lịch sử công nợ). Có thể sửa tên/SĐT nếu nhập nhầm.`;
+    } else { await d.delete(s.customers).where(eq(s.customers.id, id)); return Astro.redirect('/khach-hang'); }
   }
   if (a === 'collect') {
     const amount = toInt(f.get('amount'));
     const { allocations, leftover } = allocateFifo(orders, amount);
     if (amount <= 0) error = 'Số tiền phải lớn hơn 0.';
-    else if (leftover > 0) error = `Khách chỉ còn nợ ${vnd(amount - leftover)} đ. Nhập số nhỏ hơn hoặc bằng.`;
+    else if (leftover > 0) error = `Khách chỉ còn nợ đơn hàng ${vnd(amount - leftover)} đ. Nhập số nhỏ hơn hoặc bằng.`;
     else {
       const date = String(f.get('date') || today());
       const method = f.get('method') === 'transfer' ? 'transfer' : 'cash';
@@ -41,23 +50,46 @@ if (Astro.request.method === 'POST') {
       return Astro.redirect(`/khach-hang/${id}`);
     }
   }
+  if (a === 'ledger-add') {
+    const kind = str('kind') as keyof typeof KIND;
+    const qty = str('qty') ? toQty(str('qty')) : null;
+    const price = str('price') ? toInt(str('price')) : null;
+    const amount = str('amount') ? toInt(str('amount')) : qty !== null && price !== null ? Math.round(qty * price) : 0;
+    if (!(kind in KIND)) error = 'Chọn loại.';
+    else if (amount <= 0) error = 'Nhập số tiền, hoặc số lượng × đơn giá.';
+    else {
+      await d.insert(s.familyLedger).values({ customerId: id, date: str('date') || today(), kind, item: str('item'), qty, unit: str('unit'), price, amount, method: str('method'), note: str('note') });
+      return Astro.redirect(`/khach-hang/${id}`);
+    }
+  }
+  if (a === 'ledger-delete') {
+    await d.delete(s.familyLedger).where(and(eq(s.familyLedger.id, toInt(str('id'))), eq(s.familyLedger.customerId, id)));
+    return Astro.redirect(`/khach-hang/${id}`);
+  }
 }
-const debt = customerDebt(orders, id);
+const orderDebt = customerDebt(orders, id);
+const ledgerBalance = familyBalance(ledgerRows);
+const totalDebt = customerTotalDebt(orders, ledgerRows, id);
 ---
 <Layout title={c.name}>
   {error && <p class="err mb-4">{error}</p>}
-  <section class="card mb-4 grid gap-3 sm:grid-cols-2">
-    <div><span class="label">Công nợ hiện tại</span><Money value={debt} class="text-2xl font-bold text-orange" /></div>
-    {debt > 0 && (
-      <form method="post" class="grid gap-2 sm:grid-cols-2">
+  <section class="card mb-4 grid gap-3 sm:grid-cols-3">
+    <div><span class="label">Nợ đơn hàng</span><Money value={orderDebt} class="text-lg font-bold" /></div>
+    <div><span class="label">Sổ ghi nợ riêng</span><Money value={ledgerBalance} class="text-lg font-bold" /></div>
+    <div><span class="label">Tổng còn nợ</span><Money value={totalDebt} class="text-2xl font-bold text-orange" /></div>
+  </section>
+  {orderDebt > 0 && (
+    <section class="card mb-4">
+      <h2 class="mb-2 font-semibold">Thu nợ (trừ đơn cũ trước)</h2>
+      <form method="post" class="grid gap-2 sm:grid-cols-3">
         <input type="hidden" name="_action" value="collect" />
-        <input class="input" name="amount" inputmode="numeric" value={vnd(debt)} />
+        <input class="input" name="amount" inputmode="numeric" value={vnd(orderDebt)} />
         <input class="input" type="date" name="date" value={today()} />
         <select class="input" name="method"><option value="cash">Tiền mặt</option><option value="transfer">Chuyển khoản</option></select>
-        <button class="btn btn-primary">Thu nợ (trừ đơn cũ trước)</button>
+        <button class="btn btn-primary sm:col-span-3">Thu nợ (trừ đơn cũ trước)</button>
       </form>
-    )}
-  </section>
+    </section>
+  )}
   <form method="post" class="card mb-4 grid gap-2 sm:grid-cols-2">
     <input type="hidden" name="_action" value="edit" />
     <label><span class="label">Tên</span><input class="input" name="name" value={c.name} required /></label>
@@ -67,12 +99,37 @@ const debt = customerDebt(orders, id);
     <div class="flex gap-2 sm:col-span-2"><button class="btn">Lưu thông tin khách</button>
       <button class="btn btn-danger" name="_action" value="delete" formnovalidate onclick="return confirm('Xóa khách hàng này?')">Xóa khách</button></div>
   </form>
-  <section class="card overflow-x-auto">
+  <section class="card mb-4 overflow-x-auto">
     <h2 class="mb-2 font-semibold">Lịch sử đơn</h2>
     <table class="tbl"><thead><tr><th>#</th><th>Ngày giao</th><th>Trạng thái</th><th class="text-right">Phải trả</th><th class="text-right">Còn nợ</th></tr></thead>
       <tbody>{orders.map((o) => { const t = orderTotals(o); return (
         <tr><td><a class="text-accent underline" href={`/hoa-don/${o.id}`}>{o.id}</a></td><td>{dmy(o.deliveryDate)}</td>
           <td>{({ preorder: 'Đặt trước', delivered: 'Đã giao', cancelled: 'Đã hủy' })[o.status]}</td>
           <td class="text-right"><Money value={t.payable} /></td><td class="text-right"><Money value={o.status === 'delivered' ? t.due : 0} /></td></tr>); })}</tbody></table>
+  </section>
+  <section class="card mb-4">
+    <h2 class="mb-2 font-semibold">Sổ ghi nợ riêng</h2>
+    <form method="post" class="mb-4 grid gap-2 sm:grid-cols-4">
+      <input type="hidden" name="_action" value="ledger-add" />
+      <label><span class="label">Ngày</span><input class="input" type="date" name="date" value={today()} /></label>
+      <label><span class="label">Loại</span><select class="input" name="kind">{Object.entries(KIND).map(([k, l]) => <option value={k}>{l}</option>)}</select></label>
+      <label class="sm:col-span-2"><span class="label">Danh mục</span><input class="input" name="item" placeholder="vd: thuốc, giống" /></label>
+      <label><span class="label">Số lượng</span><input class="input" name="qty" inputmode="decimal" /></label>
+      <label><span class="label">ĐVT</span><input class="input" name="unit" /></label>
+      <label><span class="label">Đơn giá</span><input class="input" name="price" inputmode="numeric" /></label>
+      <label><span class="label">Số tiền (để trống = SL × đơn giá)</span><input class="input" name="amount" inputmode="numeric" /></label>
+      <label><span class="label">Hình thức</span><input class="input" name="method" placeholder="Tiền mặt / CK" /></label>
+      <label class="sm:col-span-2"><span class="label">Ghi chú</span><input class="input" name="note" /></label>
+      <div class="flex items-end"><button class="btn btn-primary">Thêm</button></div>
+    </form>
+    <div class="overflow-x-auto">
+      <table class="tbl"><thead><tr><th>Ngày</th><th>Loại</th><th>Danh mục</th><th class="text-right">Số tiền</th><th></th></tr></thead>
+        <tbody>{ledgerRows.map((r) => (
+          <tr><td>{dmy(r.date)}</td><td>{KIND[r.kind]}</td>
+            <td>{r.item}{r.qty != null && <span class="text-xs text-label2"> · {r.qty} {r.unit} × {vnd(r.price ?? 0)}</span>}{r.note && <div class="text-xs text-label2">{r.note}</div>}</td>
+            <td class:list={['text-right', r.kind === 'repay' && 'text-accent']}>{r.kind === 'repay' ? '−' : ''}<Money value={r.amount} /></td>
+            <td><form method="post" onsubmit="return confirm('Xóa dòng này?')"><input type="hidden" name="_action" value="ledger-delete" /><input type="hidden" name="id" value={r.id} /><button class="btn btn-danger">Xóa</button></form></td></tr>))}</tbody></table>
+      {ledgerRows.length === 0 && <p class="text-sm text-label2">Chưa có dòng nào.</p>}
+    </div>
   </section>
 </Layout>

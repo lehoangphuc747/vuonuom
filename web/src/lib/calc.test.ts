@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   orderTotals, customerDebt, allocateFifo, stockByVariety, periodReport,
-  monthlySales, familyBalance, expenseDue, lastDiscountPct, type OrderLike,
+  monthlySales, familyBalance, expenseDue, lastDiscountPct, customerTotalDebt, type OrderLike,
 } from './calc';
 
 const o = (p: Partial<OrderLike> & { id: number }): OrderLike => ({
@@ -89,6 +89,18 @@ describe('monthlySales', () => {
     expect(m).toHaveLength(12);
     expect(m[0]).toBe(150);
     expect(m[11]).toBe(0);
+  });
+});
+
+describe('customerTotalDebt', () => {
+  it('nợ đơn hàng + số dư sổ riêng của đúng khách', () => {
+    const orders = [o({ id: 1, customerId: 1, items: [{ varietyId: 1, qty: 1, price: 1_000 }] })];
+    const ledger = [
+      { customerId: 1, kind: 'lend' as const, amount: 500 },
+      { customerId: 1, kind: 'repay' as const, amount: 200 },
+      { customerId: 2, kind: 'lend' as const, amount: 9_999 },
+    ];
+    expect(customerTotalDebt(orders, ledger, 1)).toBe(1_300);
   });
 });
 

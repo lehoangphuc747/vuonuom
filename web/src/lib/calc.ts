@@ -104,6 +104,14 @@ export function familyBalance(entries: { kind: 'lend' | 'collect' | 'repay'; amo
   return sum(entries.map((e) => (e.kind === 'repay' ? -e.amount : e.amount)));
 }
 
+export function customerTotalDebt(
+  orders: OrderLike[],
+  ledger: { customerId: number | null; kind: 'lend' | 'collect' | 'repay'; amount: number }[],
+  customerId: number,
+) {
+  return customerDebt(orders, customerId) + familyBalance(ledger.filter((l) => l.customerId === customerId));
+}
+
 export function lastDiscountPct(orders: OrderLike[], customerId: number) {
   const last = orders
     .filter((o) => o.customerId === customerId && o.status !== 'cancelled')

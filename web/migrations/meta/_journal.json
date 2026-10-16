@@ -15,6 +15,20 @@
       "when": 1792126828538,
       "tag": "0001_seed",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1792144208222,
+      "tag": "0002_ledger_customer",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1792144261902,
+      "tag": "0003_ledger_to_bame",
+      "breakpoints": true
     }
   ]
 }

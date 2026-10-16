@@ -98,6 +98,7 @@ export const expensePayments = sqliteTable('expense_payments', {
 
 export const familyLedger = sqliteTable('family_ledger', {
   id: id(),
+  customerId: integer('customer_id').references(() => customers.id),
   date: text('date').notNull(),
   kind: text('kind', { enum: ['lend', 'collect', 'repay'] }).notNull(),
   item: text('item').notNull().default(''),

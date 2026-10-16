@@ -2,8 +2,9 @@
 import Layout from '../layouts/Layout.astro';
 import Money from '../components/Money.astro';
 import { db } from '../lib/db';
+import * as s from '../db/schema';
 import { loadOrders, loadExpenses } from '../lib/queries';
-import { periodReport, monthlySales } from '../lib/calc';
+import { periodReport, monthlySales, familyBalance } from '../lib/calc';
 import { today, dmy } from '../lib/format';
 
 const d0 = today();
@@ -12,8 +13,9 @@ const from = p.get('from') || `${d0.slice(0, 7)}-01`;
 const to = p.get('to') || d0;
 const year = Number(to.slice(0, 4));
 const d = db();
-const [orders, expenses] = await Promise.all([loadOrders(d), loadExpenses(d)]);
+const [orders, expenses, ledgerRows] = await Promise.all([loadOrders(d), loadExpenses(d), d.select().from(s.familyLedger)]);
 const r = periodReport({ from, to }, orders, expenses);
+const familyTotal = familyBalance(ledgerRows);
 const months = monthlySales(year, orders);
 const CAT = { supply: 'Vật tư', labor: 'Nhân công', contractor: 'Đơn vị', other: 'Khoản chi' } as const;
 const quick = [
@@ -36,7 +38,8 @@ const chartData = { months, cats: Object.keys(CAT).map((k) => CAT[k as keyof typ
     <div class="card"><span class="label">Thực thu (tiền đã nhận)</span><Money value={r.cashIn} class="text-xl font-bold" /></div>
     <div class="card"><span class="label">Chi phí</span><Money value={r.expenseTotal} class="text-xl font-bold" /></div>
     <div class="card"><span class="label">Lợi nhuận (doanh số − chi phí)</span><Money value={r.profit} class="text-xl font-bold text-accent" /></div>
-    <div class="card"><span class="label">Khách còn nợ (hiện tại)</span><Money value={r.customerDebt} class="text-xl font-bold text-orange" /></div>
+    <div class="card"><span class="label">Khách còn nợ (đơn hàng)</span><Money value={r.customerDebt} class="text-xl font-bold text-orange" /></div>
+    <div class="card"><span class="label">Sổ ghi nợ riêng (tổng)</span><Money value={familyTotal} class="text-xl font-bold text-orange" /></div>
     <div class="card"><span class="label">Mình còn nợ người bán / nhân công</span><Money value={r.payables} class="text-xl font-bold text-red" /></div>
   </section>
   <section class="mb-4 grid gap-3 sm:grid-cols-2">

@@ -1,14 +1,14 @@
 import { asc, desc } from 'drizzle-orm';
 import * as s from '../db/schema';
 import type { DB } from './db';
-import { customerDebt, lastDiscountPct } from './calc';
+import { customerTotalDebt, familyBalance, lastDiscountPct } from './calc';
 
 export type OrderFull = typeof s.orders.$inferSelect & {
   items: (typeof s.orderItems.$inferSelect)[];
   payments: (typeof s.payments.$inferSelect)[];
 };
 export type ExpenseFull = typeof s.expenses.$inferSelect & { payments: (typeof s.expensePayments.$inferSelect)[] };
-export type CustomerOption = { id: number; name: string; phone: string; address: string; debt: number; lastDiscountPct: number };
+export type CustomerOption = { id: number; name: string; phone: string; address: string; debt: number; ledger: number; lastDiscountPct: number };
 
 function groupBy<T, K>(xs: T[], key: (x: T) => K) {
   const m = new Map<K, T[]>();
@@ -48,10 +48,14 @@ export async function loadSettings(d: DB) {
 }
 
 export async function customerOptions(d: DB, orders: OrderFull[]): Promise<CustomerOption[]> {
-  const cs = await d.select().from(s.customers).orderBy(asc(s.customers.name));
+  const [cs, ledger] = await Promise.all([
+    d.select().from(s.customers).orderBy(asc(s.customers.name)),
+    d.select().from(s.familyLedger).orderBy(asc(s.familyLedger.id)),
+  ]);
   return cs.map((c) => ({
     id: c.id, name: c.name, phone: c.phone, address: c.address,
-    debt: customerDebt(orders, c.id),
+    debt: customerTotalDebt(orders, ledger, c.id),
+    ledger: familyBalance(ledger.filter((l) => l.customerId === c.id)),
     lastDiscountPct: lastDiscountPct(orders, c.id),
   }));
 }

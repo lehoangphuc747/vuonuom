@@ -1,62 +1,11 @@
 ---
-import Layout from '../layouts/Layout.astro';
-import Money from '../components/Money.astro';
 import { db } from '../lib/db';
 import * as s from '../db/schema';
-import { desc, eq } from 'drizzle-orm';
-import { familyBalance } from '../lib/calc';
-import { dmy, today, toInt, toQty, vnd } from '../lib/format';
+import { asc, eq } from 'drizzle-orm';
 
-const KIND = { lend: 'Ba mẹ nợ (mình chi hộ)', collect: 'Khoản thu (ba mẹ thu hộ)', repay: 'Ba mẹ trả nợ' } as const;
+// Sổ Ba mẹ đã gộp vào Khách hàng: "Ba mẹ" giờ là một khách hàng bình thường.
 const d = db();
-let error = '';
-if (Astro.request.method === 'POST') {
-  const f = await Astro.request.formData();
-  const str = (k: string) => String(f.get(k) ?? '').trim();
-  if (str('_action') === 'delete') {
-    await d.delete(s.familyLedger).where(eq(s.familyLedger.id, toInt(str('id'))));
-    return Astro.redirect('/ba-me');
-  }
-  const kind = str('kind') as keyof typeof KIND;
-  const qty = str('qty') ? toQty(str('qty')) : null;
-  const price = str('price') ? toInt(str('price')) : null;
-  const amount = str('amount') ? toInt(str('amount')) : qty !== null && price !== null ? Math.round(qty * price) : 0;
-  if (!(kind in KIND)) error = 'Chọn loại.';
-  else if (amount <= 0) error = 'Nhập số tiền, hoặc số lượng × đơn giá.';
-  else {
-    await d.insert(s.familyLedger).values({ date: str('date') || today(), kind, item: str('item'), qty, unit: str('unit'), price, amount, method: str('method'), note: str('note') });
-    return Astro.redirect('/ba-me');
-  }
-}
-const rows = await d.select().from(s.familyLedger).orderBy(desc(s.familyLedger.date), desc(s.familyLedger.id));
-const by = (k: keyof typeof KIND) => rows.filter((r) => r.kind === k).reduce((a, r) => a + r.amount, 0);
+const [c] = await d.select({ id: s.customers.id }).from(s.customers)
+  .where(eq(s.customers.name, 'Ba mẹ')).orderBy(asc(s.customers.id)).limit(1);
+return Astro.redirect(c ? `/khach-hang/${c.id}` : '/khach-hang');
 ---
-<Layout title="Sổ Ba mẹ">
-  {error && <p class="err mb-4">{error}</p>}
-  <section class="card mb-4 grid gap-2 sm:grid-cols-4">
-    <div><span class="label">Ba mẹ nợ</span><Money value={by('lend')} /></div>
-    <div><span class="label">Khoản thu</span><Money value={by('collect')} /></div>
-    <div><span class="label">Đã trả</span><Money value={by('repay')} /></div>
-    <div><span class="label">Còn nợ</span><Money value={familyBalance(rows)} class="text-lg font-bold text-orange" /></div>
-  </section>
-  <form method="post" class="card mb-4 grid gap-2 sm:grid-cols-4">
-    <label><span class="label">Ngày</span><input class="input" type="date" name="date" value={today()} /></label>
-    <label><span class="label">Loại</span><select class="input" name="kind">{Object.entries(KIND).map(([k, l]) => <option value={k}>{l}</option>)}</select></label>
-    <label class="sm:col-span-2"><span class="label">Danh mục</span><input class="input" name="item" placeholder="vd: thuốc, giống" /></label>
-    <label><span class="label">Số lượng</span><input class="input" name="qty" inputmode="decimal" /></label>
-    <label><span class="label">ĐVT</span><input class="input" name="unit" /></label>
-    <label><span class="label">Đơn giá</span><input class="input" name="price" inputmode="numeric" /></label>
-    <label><span class="label">Số tiền (để trống = SL × đơn giá)</span><input class="input" name="amount" inputmode="numeric" /></label>
-    <label><span class="label">Hình thức</span><input class="input" name="method" placeholder="Tiền mặt / CK" /></label>
-    <label class="sm:col-span-2"><span class="label">Ghi chú</span><input class="input" name="note" /></label>
-    <div class="flex items-end"><button class="btn btn-primary">Thêm</button></div>
-  </form>
-  <section class="card overflow-x-auto">
-    <table class="tbl"><thead><tr><th>Ngày</th><th>Loại</th><th>Danh mục</th><th class="text-right">Số tiền</th><th></th></tr></thead>
-      <tbody>{rows.map((r) => (
-        <tr><td>{dmy(r.date)}</td><td>{KIND[r.kind]}</td>
-          <td>{r.item}{r.qty != null && <span class="text-xs text-label2"> · {r.qty} {r.unit} × {vnd(r.price ?? 0)}</span>}{r.note && <div class="text-xs text-label2">{r.note}</div>}</td>
-          <td class:list={['text-right', r.kind === 'repay' && 'text-accent']}>{r.kind === 'repay' ? '−' : ''}<Money value={r.amount} /></td>
-          <td><form method="post" onsubmit="return confirm('Xóa dòng này?')"><input type="hidden" name="_action" value="delete" /><input type="hidden" name="id" value={r.id} /><button class="btn btn-danger">Xóa</button></form></td></tr>))}</tbody></table>
-  </section>
-</Layout>

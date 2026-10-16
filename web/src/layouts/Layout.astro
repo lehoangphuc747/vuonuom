@@ -5,7 +5,7 @@ interface Props { title: string; fit?: boolean }
 const { title, fit = false } = Astro.props;
 // 5 tab chính; các chức năng khác nằm ở lưới trên Trang chủ.
 const nav = [
-  { h: '/', l: 'Trang chủ', i: 'home', m: (p: string) => p === '/' || ['/ton-kho', '/chi-phi', '/ba-me', '/bao-cao', '/cai-dat'].some((x) => p.startsWith(x)) },
+  { h: '/', l: 'Trang chủ', i: 'home', m: (p: string) => p === '/' || ['/ton-kho', '/chi-phi', '/bao-cao', '/cai-dat'].some((x) => p.startsWith(x)) },
   { h: '/hoa-don', l: 'Hóa đơn', i: 'receipt', m: (p: string) => p.startsWith('/hoa-don') },
   { h: '/giao-hang/moi', l: 'Thêm', i: 'plus', m: (p: string) => p.startsWith('/giao-hang') },
   { h: '/dat-truoc', l: 'Đặt trước', i: 'calendar', m: (p: string) => p.startsWith('/dat-truoc') },
