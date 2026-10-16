@@ -3,6 +3,7 @@
   "compatibility_date": "2026-10-01",
   "workers_dev": true,
   "preview_urls": false,
+  "vars": { "ACCESS_TEAM": "lphc664", "ACCESS_AUD": "734b76bda25d1bebf094c2b6e5d67ce6b56dc90706dd4d0b621c6a29c44e4f19" },
   "d1_databases": [
     { "binding": "DB", "database_name": "vuonuom", "database_id": "18d5ec8f-b5eb-4ae9-abd6-3b7addb9d63e", "migrations_dir": "migrations" }
   ]
