@@ -1,0 +1,164 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import DateInput from '../../components/DateInput.astro';
+import { db } from '../../lib/db';
+import * as s from '../../db/schema';
+import { eq, sql } from 'drizzle-orm';
+import { loadExpenses } from '../../lib/queries';
+import { setPaid, isPaid } from '../../lib/expenses';
+import { sum } from '../../lib/calc';
+import { dmy, today, toInt, vnd } from '../../lib/format';
+
+const d = db();
+const p = Astro.url.searchParams;
+const d0 = today();
+const from = p.get('from') || `${d0.slice(0, 7)}-01`;
+const to = p.get('to') || d0;
+let error = '';
+
+if (Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  const a = String(f.getAll('_action').at(-1) ?? '');
+  const str = (k: string) => String(f.get(k) ?? '').trim();
+  if (a === 'save') {
+    const date = str('date') || d0;
+    const item = str('item');
+    const total = toInt(str('total'));
+    if (!item) error = 'Nhập hạng mục chính.';
+    else if (total <= 0) error = 'Tổng số tiền phải lớn hơn 0.';
+    else {
+      const maxId = sql`(SELECT max(id) FROM expenses)`;
+      const stmts: any[] = [
+        d.insert(s.expenses).values({ category: 'contractor', date, item, total, note: str('note') }),
+      ];
+      if (str('paid')) stmts.push(d.insert(s.expensePayments).values({ expenseId: maxId, date, amount: total }));
+      await d.batch(stmts as [any, ...any[]]);
+      return Astro.redirect(`/nhan-cong/don-vi?from=${from}&to=${to}`);
+    }
+  } else if (a === 'toggle-paid') {
+    const id = toInt(str('id'));
+    const e = (await loadExpenses(d)).find((x) => x.id === id);
+    if (e) await setPaid(d, id, !isPaid(e));
+    return Astro.redirect(`/nhan-cong/don-vi?from=${from}&to=${to}`);
+  } else if (a === 'delete') {
+    const id = toInt(str('id'));
+    await d.batch([
+      d.delete(s.expensePayments).where(eq(s.expensePayments.expenseId, id)),
+      d.delete(s.expenses).where(eq(s.expenses.id, id)),
+    ] as [any, ...any[]]);
+    return Astro.redirect(`/nhan-cong/don-vi?from=${from}&to=${to}`);
+  }
+}
+
+const expenses = await loadExpenses(d);
+const contractor = expenses.filter((e) => e.category === 'contractor');
+const list = contractor.filter((e) => e.date >= from && e.date <= to);
+const totMoney = sum(list.map((e) => e.total));
+const items = [...new Set(contractor.map((e) => e.item))].filter(Boolean);
+const json = (x: unknown) => JSON.stringify(x).replace(/</g, '\\u003c');
+const rowsData = [
+  ['Ngày tháng', 'Hạng mục chính', 'Tổng số tiền', 'Thanh toán', 'Ghi chú'],
+  ...list.map((e) => [dmy(e.date), e.item, vnd(e.total), isPaid(e) ? 'Đã thanh toán' : 'Chưa thanh toán', e.note]),
+];
+---
+<Layout title="Công dọn vỉ" fit>
+  <div class="flex flex-col gap-2 desk:h-full desk:min-h-0">
+    {error && <div class="err shrink-0">{error}</div>}
+
+    <div class="flex shrink-0 flex-wrap items-end gap-2">
+      <form method="get" class="card flex flex-wrap items-end gap-2">
+        <div><span class="block text-base font-bold">Từ ngày</span><DateInput name="from" value={from} /></div>
+        <div><span class="block text-base font-bold">Đến ngày</span><DateInput name="to" value={to} /></div>
+        <button class="btn btn-orange">Tìm kiếm</button>
+      </form>
+      <button type="button" id="open-add" class="btn btn-green">Thêm mới</button>
+      <button type="button" id="export" class="btn btn-cyan">Xuất File</button>
+    </div>
+
+    <div class="card shrink-0">
+      <div class="text-base font-bold">Tổng tiền dọn vỉ</div>
+      <input class="input" readonly value={`${vnd(totMoney)} VNĐ`} />
+    </div>
+
+    <div class="border border-xl-line bg-white overflow-auto desk:min-h-0 desk:flex-1">
+      <table class="tbl">
+        <thead><tr>
+          <th>Ngày tháng</th><th>Hạng mục chính</th><th class="text-right">Tổng số tiền</th>
+          <th>Trạng thái thanh toán</th><th>Ghi chú</th><th class="w-20"></th>
+        </tr></thead>
+        <tbody>
+          {list.map((e) => (
+            <tr>
+              <td>{dmy(e.date)}</td>
+              <td>{e.item}</td>
+              <td class="text-right font-bold tabular-nums">{vnd(e.total)}</td>
+              <td>
+                <form method="post">
+                  <input type="hidden" name="_action" value="toggle-paid" />
+                  <input type="hidden" name="id" value={e.id} />
+                  <button class:list={['border border-xl-line px-2 text-sm font-bold', isPaid(e) ? 'bg-xl-green' : 'bg-xl-pink']}>
+                    {isPaid(e) ? 'Đã thanh toán' : 'Chưa thanh toán'}
+                  </button>
+                </form>
+              </td>
+              <td>{e.note}</td>
+              <td>
+                <form method="post" onsubmit="return confirm('Xóa dòng này?')">
+                  <input type="hidden" name="_action" value="delete" />
+                  <input type="hidden" name="id" value={e.id} />
+                  <button class="border border-xl-line bg-xl-pink px-2 text-sm font-bold">Xóa</button>
+                </form>
+              </td>
+            </tr>
+          ))}
+          {list.length === 0 && <tr><td colspan="6" class="text-label2">Không có dòng nào trong kỳ.</td></tr>}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <dialog id="add" class="w-[min(94vw,36rem)] border border-xl-line bg-white p-3">
+    <form method="post" class="grid gap-2">
+      <input type="hidden" name="_action" value="save" />
+      <div><span class="block text-base font-bold">Ngày</span><DateInput name="date" value={d0} /></div>
+      <label><span class="block text-base font-bold">Hạng mục chính</span>
+        <input class="input" name="item" list="item-list" autocomplete="off" />
+      </label>
+      <label><span class="block text-base font-bold">Tổng số tiền</span><input class="input money" name="total" inputmode="numeric" /></label>
+      <label class="flex items-center gap-2"><input type="checkbox" name="paid" value="1" /> Đã thanh toán</label>
+      <label><span class="block text-base font-bold">Ghi chú</span><input class="input" name="note" /></label>
+      <div class="flex justify-end gap-2">
+        <button type="button" id="cancel-add" class="btn btn-yellow">Hủy</button>
+        <button class="btn btn-cyan">Lưu</button>
+      </div>
+    </form>
+  </dialog>
+
+  <datalist id="item-list">
+    {items.map((i) => <option value={i} />)}
+  </datalist>
+
+  <script type="application/json" id="rows-data" set:html={json(rowsData)} />
+  <script is:inline src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script>
+    const dlg = document.querySelector('#add') as HTMLDialogElement;
+    document.querySelector('#open-add')!.addEventListener('click', () => dlg.showModal());
+    document.querySelector('#cancel-add')!.addEventListener('click', () => dlg.close());
+    dlg.addEventListener('input', (e) => {
+      const t = e.target as HTMLInputElement;
+      if (!t.classList.contains('money')) return;
+      const pos = t.value.length - t.selectionStart!;
+      t.value = t.value.trim() === '' ? '' : t.value.replace(/[^\d-]/g, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+      t.setSelectionRange(t.value.length - pos, t.value.length - pos);
+    });
+    document.querySelector('#export')!.addEventListener('click', () => {
+      const XLSX = (window as any).XLSX;
+      const rows = JSON.parse((document.querySelector('#rows-data') as HTMLElement).textContent!) as (string | number)[][];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'DonVi');
+      const from = document.querySelector('input[name=from]') as HTMLInputElement;
+      const to = document.querySelector('input[name=to]') as HTMLInputElement;
+      XLSX.writeFile(wb, `DonVi_${from.value}_${to.value}.xlsx`);
+    });
+  </script>
+</Layout>
