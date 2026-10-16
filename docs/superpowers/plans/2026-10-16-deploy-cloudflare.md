@@ -76,8 +76,8 @@ Ngay sau deploy, mở URL → **phải thấy 403 Forbidden**. Đây là đúng:
 1. dash.cloudflare.com → **Zero Trust**. Lần đầu sẽ hỏi chọn team name và gói **Free**; có thể phải nhập thẻ nhưng không bị trừ tiền.
 2. **Settings → Authentication → Login methods**: kiểm tra có **One-time PIN**.
 3. Gắn Access cho app:
-   - **Phương án A:** Workers & Pages → `vuonuom` → Settings → Domains & Routes → workers.dev → **Enable Cloudflare Access** → Manage → sửa policy: Include → Emails → email chủ.
-   - **Phương án B:** Zero Trust → Access → Applications → Add → Self-hosted → domain `vuonuom.tenmien.com` → policy Allow, Include Emails = email chủ.
+   - **Phương án A:** Workers & Pages → `vuonuom` → Settings → Domains & Routes → workers.dev → **Enable Cloudflare Access** → Manage → sửa policy: Include → Emails → lehoangphuc7477@gmail.com và hoahongphuc0803@gmail.com.
+   - **Phương án B:** Zero Trust → Access → Applications → Add → Self-hosted → domain `vuonuom.tenmien.com` → policy Allow, Include Emails = 2 email trên.
 4. Session duration: 1 tháng, để điện thoại không phải đăng nhập lại liên tục.
 
 ## Bước 6 — Kiểm tra sau khi lên mạng
