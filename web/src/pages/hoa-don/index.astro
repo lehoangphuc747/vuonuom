@@ -38,19 +38,20 @@ const sum = (k: 'payable' | 'paid' | 'due') => list.reduce((a, x) => a + x.t[k],
   <div class="card overflow-x-auto">
     <p class="mb-2 text-sm">{list.length} đơn · Phải trả <Money value={sum('payable')} /> · Đã trả <Money value={sum('paid')} /> · Còn nợ <Money value={sum('due')} class="font-bold" /></p>
     <table class="tbl">
-      <thead><tr><th>#</th><th>Ngày giao</th><th>Khách</th><th>Hàng</th><th class="text-right">Phải trả</th><th class="text-right">Còn nợ</th></tr></thead>
+      <thead><tr><th>#</th><th>Ngày giao</th><th>Khách</th><th>Hàng</th><th class="text-right">Phải trả</th><th class="text-right">Còn nợ</th><th></th></tr></thead>
       <tbody>
         {list.map(({ o, t }) => (
-          <tr>
-            <td><a class="text-accent underline" href={`/hoa-don/${o.id}`}>{o.id}</a></td>
+          <tr class="cursor-pointer hover:bg-fill" onclick={`if(!event.target.closest('a'))location.href='/hoa-don/${o.id}'`}>
+            <td><a class="font-semibold text-accent" href={`/hoa-don/${o.id}`}>{o.id}</a></td>
             <td>{dmy(o.deliveryDate)}</td>
             <td>{o.shipName || 'Khách lẻ'}<div class="text-xs text-label2">{o.shipPhone}</div></td>
             <td class="text-xs">{o.items.map((i) => `${varieties.get(i.varietyId) ?? '?'} ${i.qty} ${i.unit}`).join(', ')}</td>
             <td class="text-right"><Money value={t.payable} /></td>
             <td class="text-right"><Money value={t.due} /></td>
+            <td><a class="btn min-h-9 px-3 text-[13px]" href={`/hoa-don/${o.id}/in`} title="In phiếu">In</a></td>
           </tr>
         ))}
-        {list.length === 0 && <tr><td colspan="6" class="text-label2">Không có đơn.</td></tr>}
+        {list.length === 0 && <tr><td colspan="7" class="text-label2">Không có đơn.</td></tr>}
       </tbody>
     </table>
   </div>

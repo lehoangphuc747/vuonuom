@@ -13,6 +13,9 @@ if (!o) return new Response('Không tìm thấy đơn', { status: 404 });
 const cfg = await loadSettings(d);
 const vname = new Map((await d.select().from(s.varieties)).map((v) => [v.id, v.name]));
 const t = orderTotals(o);
+// Tên file PDF khi "Lưu dưới dạng PDF": PhieuGiaoHang_<số>_<khách>_<ngày>
+const slug = (o.shipName || 'Khach le').normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').replace(/[^\w]+/g, '-');
+const fileName = `PhieuGiaoHang_${id}_${slug}_${o.deliveryDate}`;
 const qr = cfg.bank_code && cfg.bank_account
   ? `https://img.vietqr.io/image/${encodeURIComponent(cfg.bank_code)}-${encodeURIComponent(cfg.bank_account)}-compact.png?amount=${Math.max(t.due, 0)}&addInfo=${encodeURIComponent(`Don ${id}`)}&accountName=${encodeURIComponent(cfg.bank_holder ?? '')}`
   : '';
@@ -21,13 +24,17 @@ const qr = cfg.bank_code && cfg.bank_account
 <html lang="vi">
 <head>
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Phieu-giao-hang-{id}</title>
-  <style>@page { size: A5; margin: 8mm; }</style>
+  <title>{fileName}</title>
+  <style>
+    @page { size: A5; margin: 7mm; }
+    @media print { html, body { background: #fff !important; } * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } article { break-inside: avoid; } }
+  </style>
 </head>
-<body class="bg-fill text-label print:bg-white">
+<body class="bg-bg2 text-black print:bg-white">
   <div class="mx-auto flex max-w-[148mm] gap-2 p-3 print:hidden">
     <button class="btn btn-primary" onclick="window.print()">In / Lưu PDF</button>
     <a class="btn" href={`/hoa-don/${id}`}>← Quay lại đơn</a>
+    <span class="self-center text-xs text-label2">Khổ A5 · Lưu PDF: chọn "Save as PDF" / "Lưu dưới dạng PDF"</span>
   </div>
   <article class="mx-auto max-w-[148mm] bg-white p-5 text-[13px] leading-snug shadow print:max-w-none print:p-0 print:shadow-none">
     <header class="mb-3 text-center">
