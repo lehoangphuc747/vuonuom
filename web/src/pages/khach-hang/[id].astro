@@ -1,0 +1,73 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import Money from '../../components/Money.astro';
+import { db } from '../../lib/db';
+import * as s from '../../db/schema';
+import { eq, sql } from 'drizzle-orm';
+import { loadOrders } from '../../lib/queries';
+import { allocateFifo, customerDebt, orderTotals } from '../../lib/calc';
+import { dmy, today, toInt, vnd } from '../../lib/format';
+
+const d = db();
+const id = toInt(Astro.params.id);
+const [c] = await d.select().from(s.customers).where(eq(s.customers.id, id));
+if (!c) return new Response('Không tìm thấy khách', { status: 404 });
+let error = '';
+let orders = (await loadOrders(d)).filter((o) => o.customerId === id);
+
+if (Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  const a = String(f.get('_action'));
+  if (a === 'edit') {
+    await d.update(s.customers).set({
+      name: String(f.get('name') ?? '').trim() || c.name, phone: String(f.get('phone') ?? '').trim(),
+      address: String(f.get('address') ?? '').trim(), note: String(f.get('note') ?? '').trim(), updatedAt: sql`(datetime('now'))`,
+    }).where(eq(s.customers.id, id));
+    return Astro.redirect(`/khach-hang/${id}`);
+  }
+  if (a === 'collect') {
+    const amount = toInt(f.get('amount'));
+    const { allocations, leftover } = allocateFifo(orders, amount);
+    if (amount <= 0) error = 'Số tiền phải lớn hơn 0.';
+    else if (leftover > 0) error = `Khách chỉ còn nợ ${vnd(amount - leftover)} đ. Nhập số nhỏ hơn hoặc bằng.`;
+    else {
+      const date = String(f.get('date') || today());
+      const method = f.get('method') === 'transfer' ? 'transfer' : 'cash';
+      await d.batch(allocations.map((x) => d.insert(s.payments).values({ orderId: x.orderId, amount: x.amount, date, method, note: 'Thu nợ' })) as [any, ...any[]]);
+      return Astro.redirect(`/khach-hang/${id}`);
+    }
+  }
+}
+const debt = customerDebt(orders, id);
+---
+<Layout title={c.name}>
+  {error && <p class="err mb-4">{error}</p>}
+  <section class="card mb-4 grid gap-3 sm:grid-cols-2">
+    <div><span class="label">Công nợ hiện tại</span><Money value={debt} class="text-2xl font-bold text-amber-800" /></div>
+    {debt > 0 && (
+      <form method="post" class="grid gap-2 sm:grid-cols-2">
+        <input type="hidden" name="_action" value="collect" />
+        <input class="input" name="amount" inputmode="numeric" value={vnd(debt)} />
+        <input class="input" type="date" name="date" value={today()} />
+        <select class="input" name="method"><option value="cash">Tiền mặt</option><option value="transfer">Chuyển khoản</option></select>
+        <button class="btn btn-primary">Thu nợ (trừ đơn cũ trước)</button>
+      </form>
+    )}
+  </section>
+  <form method="post" class="card mb-4 grid gap-2 sm:grid-cols-2">
+    <input type="hidden" name="_action" value="edit" />
+    <label><span class="label">Tên</span><input class="input" name="name" value={c.name} required /></label>
+    <label><span class="label">SĐT</span><input class="input" name="phone" value={c.phone} /></label>
+    <label class="sm:col-span-2"><span class="label">Địa chỉ</span><input class="input" name="address" value={c.address} /></label>
+    <label class="sm:col-span-2"><span class="label">Ghi chú</span><input class="input" name="note" value={c.note} /></label>
+    <div><button class="btn">Lưu thông tin khách</button></div>
+  </form>
+  <section class="card overflow-x-auto">
+    <h2 class="mb-2 font-semibold">Lịch sử đơn</h2>
+    <table class="tbl"><thead><tr><th>#</th><th>Ngày giao</th><th>Trạng thái</th><th class="text-right">Phải trả</th><th class="text-right">Còn nợ</th></tr></thead>
+      <tbody>{orders.map((o) => { const t = orderTotals(o); return (
+        <tr><td><a class="text-green-800 underline" href={`/hoa-don/${o.id}`}>{o.id}</a></td><td>{dmy(o.deliveryDate)}</td>
+          <td>{({ preorder: 'Đặt trước', delivered: 'Đã giao', cancelled: 'Đã hủy' })[o.status]}</td>
+          <td class="text-right"><Money value={t.payable} /></td><td class="text-right"><Money value={o.status === 'delivered' ? t.due : 0} /></td></tr>); })}</tbody></table>
+  </section>
+</Layout>
