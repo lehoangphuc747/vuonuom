@@ -1,0 +1,166 @@
+---
+import Layout from '../layouts/Layout.astro';
+import DateInput from '../components/DateInput.astro';
+import { db } from '../lib/db';
+import * as s from '../db/schema';
+import { eq, sql } from 'drizzle-orm';
+import { loadExpenses } from '../lib/queries';
+import { setPaid, isPaid } from '../lib/expenses';
+import { sum } from '../lib/calc';
+import { dmy, today, toInt, toQty, vnd } from '../lib/format';
+
+const d = db();
+const d0 = today();
+let error = '';
+
+if (Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  const a = String(f.getAll('_action').at(-1) ?? '');
+  const str = (k: string) => String(f.get(k) ?? '').trim();
+  if (a === 'save') {
+    const date = str('date') || d0;
+    const item = str('item');
+    const qty = str('qty') ? toQty(str('qty')) : null;
+    const price = str('price') ? toInt(str('price')) : null;
+    const total = qty !== null && price !== null ? Math.round(qty * price) : toInt(str('total'));
+    if (!item) error = 'Nhập tên vật tư.';
+    else if (total <= 0) error = 'Nhập số lượng và đơn giá (thành tiền phải lớn hơn 0).';
+    else {
+      const [e] = await d.insert(s.expenses).values({
+        category: 'supply', date, item, qty, unit: str('unit'), price, total, note: str('note'),
+      }).returning({ id: s.expenses.id });
+      // Dòng vật tư mới thêm mặc định Đã thanh toán.
+      await d.insert(s.expensePayments).values({ expenseId: e.id, date, amount: total });
+      return Astro.redirect('/vat-tu');
+    }
+  } else if (a === 'toggle-paid') {
+    const id = toInt(str('id'));
+    const e = (await loadExpenses(d)).find((x) => x.id === id);
+    if (e) await setPaid(d, id, !isPaid(e));
+    return Astro.redirect('/vat-tu');
+  } else if (a === 'delete') {
+    const id = toInt(str('id'));
+    await d.batch([
+      d.delete(s.expensePayments).where(eq(s.expensePayments.expenseId, id)),
+      d.delete(s.expenses).where(eq(s.expenses.id, id)),
+    ] as [any, ...any[]]);
+    return Astro.redirect('/vat-tu');
+  }
+}
+
+const expenses = await loadExpenses(d);
+const list = expenses.filter((e) => e.category === 'supply' || e.category === 'other');
+const totMoney = sum(list.map((e) => e.total));
+const last = new Map<string, { unit: string; price: number }>();
+for (const e of expenses) if (e.category === 'supply' && e.item && !last.has(e.item)) last.set(e.item, { unit: e.unit, price: e.price ?? 0 });
+const items = [...last.keys()];
+const json = (x: unknown) => JSON.stringify(x).replace(/</g, '\\u003c');
+const rowsData = [
+  ['STT', 'Ngày tháng', 'Vật tư', 'Đơn giá', 'ĐVT', 'Số lượng', 'Thành tiền', 'Thanh toán', 'Ghi chú'],
+  ...list.map((e, i) => [i + 1, dmy(e.date), e.item, e.price != null ? vnd(e.price) : '', e.unit, e.qty ?? '', vnd(e.total), isPaid(e) ? 'Đã thanh toán' : 'Chưa thanh toán', e.note]),
+];
+---
+<Layout title="Vật tư" fit>
+  <div class="flex flex-col gap-2 desk:h-full desk:min-h-0">
+    {error && <div class="err shrink-0">{error}</div>}
+
+    <form method="post" class="card shrink-0 grid gap-2 md:grid-cols-[10rem_11rem_1fr_auto] md:items-end">
+      <input type="hidden" name="_action" value="save" />
+      <div><span class="block text-base font-bold">Ngày tháng</span><DateInput name="date" value={d0} /></div>
+      <div><span class="block text-base font-bold">Ghi chú</span><input class="input" name="note" /></div>
+      <div><span class="block text-base font-bold">Tổng tiền vật tư</span><input class="input" readonly value={`${vnd(totMoney)} VNĐ`} /></div>
+      <div class="row-span-2 self-stretch">
+        <button class="btn btn-cyan h-full min-h-16 px-6">Thêm mới</button>
+      </div>
+      <div><span class="block text-base font-bold">Nhập vật tư</span>
+        <input class="input" name="item" id="f-item" list="item-list" autocomplete="off" />
+      </div>
+      <div><span class="block text-base font-bold">Đơn giá</span><input class="input money" name="price" id="f-price" inputmode="numeric" /></div>
+      <div class="flex gap-2">
+        <label class="flex-1"><span class="block text-base font-bold">ĐVT</span><input class="input" name="unit" id="f-unit" /></label>
+        <label class="flex-1"><span class="block text-base font-bold">Số lượng</span><input class="input" name="qty" id="f-qty" inputmode="decimal" /></label>
+      </div>
+      <span></span>
+    </form>
+
+    <div class="border border-xl-line bg-white overflow-auto desk:min-h-0 desk:flex-1">
+      <table class="tbl">
+        <thead><tr>
+          <th class="w-12">STT</th><th>Ngày tháng</th><th>Vật tư</th><th class="text-right">Đơn giá</th><th>ĐVT</th>
+          <th class="text-right">Số lượng</th><th class="text-right">Thành tiền</th><th>Trạng thái thanh toán</th>
+          <th>Ghi chú</th><th class="w-20"></th>
+        </tr></thead>
+        <tbody>
+          {list.map((e, i) => (
+            <tr>
+              <td>{i + 1}</td>
+              <td>{dmy(e.date)}</td>
+              <td>{e.item}</td>
+              <td class="text-right tabular-nums">{e.price != null ? vnd(e.price) : ''}</td>
+              <td>{e.unit}</td>
+              <td class="text-right tabular-nums">{e.qty ?? ''}</td>
+              <td class="text-right font-bold tabular-nums">{vnd(e.total)}</td>
+              <td>
+                <form method="post">
+                  <input type="hidden" name="_action" value="toggle-paid" />
+                  <input type="hidden" name="id" value={e.id} />
+                  <button class:list={['border border-xl-line px-2 text-sm font-bold', isPaid(e) ? 'bg-xl-green' : 'bg-xl-pink']}>
+                    {isPaid(e) ? 'Đã thanh toán' : 'Chưa thanh toán'}
+                  </button>
+                </form>
+              </td>
+              <td>{e.note}</td>
+              <td>
+                <form method="post" onsubmit="return confirm('Xóa dòng này?')">
+                  <input type="hidden" name="_action" value="delete" />
+                  <input type="hidden" name="id" value={e.id} />
+                  <button class="border border-xl-line bg-xl-pink px-2 text-sm font-bold">Xóa</button>
+                </form>
+              </td>
+            </tr>
+          ))}
+          {list.length === 0 && <tr><td colspan="10" class="text-label2">Chưa có vật tư.</td></tr>}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="flex shrink-0 justify-between gap-2">
+      <button type="button" id="export" class="btn btn-green px-6">Xuất Excel</button>
+      <a href="/khac" class="btn btn-pink px-6">Đóng</a>
+    </div>
+  </div>
+
+  <datalist id="item-list">
+    {items.map((i) => <option value={i} />)}
+  </datalist>
+
+  <script type="application/json" id="last-data" set:html={json(Object.fromEntries(last))} />
+  <script type="application/json" id="rows-data" set:html={json(rowsData)} />
+  <script is:inline src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script>
+    const fmt = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    const int = (s: string) => Number(s.replace(/[^\d-]/g, '')) || 0;
+    const last = JSON.parse((document.querySelector('#last-data') as HTMLElement).textContent!) as Record<string, { unit: string; price: number }>;
+    const itemEl = document.querySelector('#f-item') as HTMLInputElement;
+    itemEl.addEventListener('change', () => {
+      const hit = last[itemEl.value.trim()];
+      if (!hit) return;
+      (document.querySelector('#f-unit') as HTMLInputElement).value = hit.unit;
+      (document.querySelector('#f-price') as HTMLInputElement).value = hit.price ? fmt(hit.price) : '';
+    });
+    document.querySelector('form')!.addEventListener('input', (e) => {
+      const t = e.target as HTMLInputElement;
+      if (!t.classList.contains('money')) return;
+      const pos = t.value.length - t.selectionStart!;
+      t.value = t.value.trim() === '' ? '' : fmt(int(t.value));
+      t.setSelectionRange(t.value.length - pos, t.value.length - pos);
+    });
+    document.querySelector('#export')!.addEventListener('click', () => {
+      const XLSX = (window as any).XLSX;
+      const rows = JSON.parse((document.querySelector('#rows-data') as HTMLElement).textContent!) as (string | number)[][];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'VatTu');
+      XLSX.writeFile(wb, `VatTu_${new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)}.xlsx`);
+    });
+  </script>
+</Layout>

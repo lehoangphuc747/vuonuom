@@ -1,5 +1,6 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import DateInput from '../components/DateInput.astro';
 import { db } from '../lib/db';
 import * as s from '../db/schema';
 import { asc, desc, eq } from 'drizzle-orm';
@@ -9,22 +10,30 @@ import { dmy, today, toInt, toQty } from '../lib/format';
 
 const d = db();
 let error = '';
-const KIND = { import: 'Nhập / mua giống', propagate: 'Cắm / giâm thêm', adjust: 'Kiểm kê / hư hao (±)' } as const;
+const KIND = { import: 'Nhập giống', propagate: 'Cắm vỉ (từ Nhân công)', adjust: 'Kiểm kê / hư hao (±)' } as const;
 if (Astro.request.method === 'POST') {
   const f = await Astro.request.formData();
   if (f.get('_action') === 'delete') {
-    await d.delete(s.stockMoves).where(eq(s.stockMoves.id, toInt(f.get('id'))));
-    return Astro.redirect('/ton-kho');
-  }
-  const kind = String(f.get('kind')) as keyof typeof KIND;
-  const qty = toQty(f.get('qty'));
-  const varietyId = toInt(f.get('variety_id'));
-  if (!(kind in KIND)) error = 'Chọn loại nhập kho.';
-  else if (!varietyId) error = 'Chọn loại giống.';
-  else if (qty === 0 || (kind !== 'adjust' && qty < 0)) error = 'Số lượng phải > 0 (kiểm kê được nhập số âm).';
-  else {
-    await d.insert(s.stockMoves).values({ date: String(f.get('date') || today()), varietyId, qty, kind, note: String(f.get('note') ?? '').trim() });
-    return Astro.redirect('/ton-kho');
+    const id = toInt(f.get('id'));
+    const [row] = await d.select({ expenseId: s.stockMoves.expenseId }).from(s.stockMoves).where(eq(s.stockMoves.id, id));
+    // Dòng sinh từ công cắm vỉ xóa ở trang Nhan cong.
+    if (!row) return Astro.redirect('/ton-kho');
+    if (row.expenseId) error = 'Dòng này sinh từ công cắm vỉ — xóa ở trang Nhân công.';
+    else {
+      await d.delete(s.stockMoves).where(eq(s.stockMoves.id, id));
+      return Astro.redirect('/ton-kho');
+    }
+  } else {
+    const kind = String(f.get('kind')) as keyof typeof KIND;
+    const qty = toQty(f.get('qty'));
+    const varietyId = toInt(f.get('variety_id'));
+    if (!(kind in KIND)) error = 'Chọn loại nhập kho.';
+    else if (!varietyId) error = 'Chọn loại giống.';
+    else if (qty === 0 || (kind !== 'adjust' && qty < 0)) error = 'Số lượng phải > 0 (kiểm kê được nhập số âm).';
+    else {
+      await d.insert(s.stockMoves).values({ date: String(f.get('date') || today()), varietyId, qty, kind, note: String(f.get('note') ?? '').trim() });
+      return Astro.redirect('/ton-kho');
+    }
   }
 }
 const [orders, varieties, moves] = await Promise.all([
@@ -35,27 +44,59 @@ const stock = stockByVariety(moves, orders);
 const vname = new Map(varieties.map((v) => [v.id, v]));
 ---
 <Layout title="Tồn kho">
-  {error && <p class="err mb-4">{error}</p>}
-  <section class="card mb-4 overflow-x-auto">
-    <table class="tbl"><thead><tr><th>Loại giống</th><th class="text-right">Tồn</th><th class="text-right">Đặt trước</th><th class="text-right">Có thể bán</th></tr></thead>
-      <tbody>{varieties.map((v) => { const x = stock.get(v.id) ?? { onHand: 0, reserved: 0, available: 0 }; return (
-        <tr><td>{v.name} <span class="text-xs text-label2">({v.unit})</span></td><td class="text-right">{x.onHand}</td>
-          <td class="text-right">{x.reserved}</td><td class:list={['text-right font-semibold', x.available < 0 && 'text-red']}>{x.available}</td></tr>); })}</tbody></table>
-  </section>
-  <form method="post" class="card mb-4 grid gap-2 sm:grid-cols-[1fr_1.5fr_1.5fr_1fr_2fr_auto]">
-    <input class="input" type="date" name="date" value={today()} />
-    <select class="input" name="variety_id">{varieties.map((v) => <option value={v.id}>{v.name}</option>)}</select>
-    <select class="input" name="kind">{Object.entries(KIND).map(([k, l]) => <option value={k}>{l}</option>)}</select>
-    <input class="input" name="qty" inputmode="decimal" placeholder="Số lượng" required />
-    <input class="input" name="note" placeholder="Ghi chú" />
-    <button class="btn btn-primary">Ghi</button>
-  </form>
-  <section class="card overflow-x-auto">
-    <div class="mb-2 flex justify-between"><h2 class="font-semibold">Lịch sử nhập kho</h2><a class="btn" href="/ton-kho.csv">Xuất CSV</a></div>
-    <table class="tbl"><thead><tr><th>Ngày</th><th>Loại giống</th><th>Loại</th><th class="text-right">SL</th><th>Ghi chú</th><th></th></tr></thead>
-      <tbody>{moves.map((m) => (
-        <tr><td>{dmy(m.date)}</td><td>{vname.get(m.varietyId)?.name}</td><td>{KIND[m.kind]}</td><td class="text-right">{m.qty}</td><td>{m.note}</td>
-          <td><form method="post" onsubmit="return confirm('Xóa dòng này?')"><input type="hidden" name="_action" value="delete" />
-            <input type="hidden" name="id" value={m.id} /><button class="btn btn-danger">Xóa</button></form></td></tr>))}</tbody></table>
-  </section>
+  <div class="grid gap-2">
+    {error && <div class="err">{error}</div>}
+
+    <section class="card overflow-x-auto">
+      <table class="tbl">
+        <thead><tr><th>Loại giống</th><th class="text-right">Tồn</th><th class="text-right">Đặt trước</th><th class="text-right">Có thể bán</th></tr></thead>
+        <tbody>{varieties.map((v) => { const x = stock.get(v.id) ?? { onHand: 0, reserved: 0, available: 0 }; return (
+          <tr><td>{v.name} <span class="text-sm text-label2">({v.unit})</span></td><td class="text-right">{x.onHand}</td>
+            <td class="text-right">{x.reserved}</td><td class:list={['text-right font-bold', x.available < 0 && 'text-red']}>{x.available}</td></tr>); })}</tbody>
+      </table>
+    </section>
+
+    <form method="post" class="card grid gap-2 sm:grid-cols-[9rem_1.5fr_1.5fr_1fr_2fr_auto] sm:items-end">
+      <div><span class="block text-base font-bold">Ngày</span><DateInput name="date" value={today()} /></div>
+      <label><span class="block text-base font-bold">Loại giống</span>
+        <select class="input" name="variety_id">{varieties.map((v) => <option value={v.id}>{v.name}</option>)}</select></label>
+      <label><span class="block text-base font-bold">Loại</span>
+        <select class="input" name="kind">
+          <option value="import">Nhập giống</option>
+          <option value="adjust">Kiểm kê / hư hao (±)</option>
+        </select></label>
+      <label><span class="block text-base font-bold">Số lượng</span><input class="input" name="qty" inputmode="decimal" required /></label>
+      <label><span class="block text-base font-bold">Ghi chú</span><input class="input" name="note" /></label>
+      <button class="btn btn-cyan">Ghi</button>
+    </form>
+
+    <section class="card overflow-x-auto">
+      <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-lg font-bold">Lịch sử nhập kho</h2>
+        <div class="flex gap-2">
+          <a class="btn btn-green" href="/ton-kho.csv">Xuất CSV</a>
+          <a class="btn btn-yellow" href="/bao-cao">Quay lại</a>
+        </div>
+      </div>
+      <table class="tbl">
+        <thead><tr><th>Ngày</th><th>Loại giống</th><th>Loại</th><th class="text-right">SL</th><th>Ghi chú</th><th class="w-20"></th></tr></thead>
+        <tbody>{moves.map((m) => (
+          <tr>
+            <td>{dmy(m.date)}</td>
+            <td>{vname.get(m.varietyId)?.name}</td>
+            <td>{KIND[m.kind]}</td>
+            <td class="text-right">{m.qty}</td>
+            <td>{m.expenseId ? 'Từ công cắm vỉ' : m.note}</td>
+            <td>{!m.expenseId && (
+              <form method="post" onsubmit="return confirm('Xóa dòng này?')">
+                <input type="hidden" name="_action" value="delete" />
+                <input type="hidden" name="id" value={m.id} />
+                <button class="border border-xl-line bg-xl-pink px-2 text-sm font-bold">Xóa</button>
+              </form>
+            )}</td>
+          </tr>
+        ))}</tbody>
+      </table>
+    </section>
+  </div>
 </Layout>

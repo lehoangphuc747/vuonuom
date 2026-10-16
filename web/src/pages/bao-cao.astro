@@ -1,61 +1,116 @@
 ---
 import Layout from '../layouts/Layout.astro';
-import Money from '../components/Money.astro';
+import DateInput from '../components/DateInput.astro';
 import { db } from '../lib/db';
 import * as s from '../db/schema';
 import { loadOrders, loadExpenses } from '../lib/queries';
-import { periodReport, monthlySales, familyBalance } from '../lib/calc';
-import { today, dmy } from '../lib/format';
+import { periodReport, stockByVariety, allCustomerDebt, sum } from '../lib/calc';
+import { dmy, today, vnd } from '../lib/format';
 
 const d0 = today();
 const p = Astro.url.searchParams;
-const from = p.get('from') || `${d0.slice(0, 7)}-01`;
+const from = p.get('from') || `${d0.slice(0, 4)}-01-01`;
 const to = p.get('to') || d0;
-const year = Number(to.slice(0, 4));
 const d = db();
-const [orders, expenses, ledgerRows] = await Promise.all([loadOrders(d), loadExpenses(d), d.select().from(s.familyLedger)]);
+const [orders, expenses, ledger, moves] = await Promise.all([
+  loadOrders(d), loadExpenses(d), d.select().from(s.familyLedger), d.select().from(s.stockMoves),
+]);
 const r = periodReport({ from, to }, orders, expenses);
-const familyTotal = familyBalance(ledgerRows);
-const months = monthlySales(year, orders);
-const CAT = { supply: 'Vật tư', labor: 'Nhân công', contractor: 'Đơn vị', other: 'Khoản chi' } as const;
-const quick = [
-  ['Tháng này', `${d0.slice(0, 7)}-01`, d0],
-  ['Năm nay', `${d0.slice(0, 4)}-01-01`, d0],
-  ['Từ trước đến nay', '2000-01-01', d0],
+const onHand = sum([...stockByVariety(moves, orders).values()].map((x) => x.onHand));
+const cat = r.expenseByCategory;
+const vatTu = cat.supply + cat.other;
+const debt = allCustomerDebt(orders, ledger);
+const detail = expenses.filter((e) => e.date >= from && e.date <= to);
+
+const metrics: [string, number][] = [
+  ['Tổng cây tồn kho', onHand],
+  ['Tổng đặt hàng', r.sales],
+  ['Tổng cắm vỉ', cat.labor],
+  ['Tổng dọn vỉ', cat.contractor],
+  ['Tổng vật tư', vatTu],
+  ['Tổng doanh thu', r.cashIn],
+  ['Khách còn nợ', debt],
+  ['Tổng lợi nhuận', r.profit],
 ];
-const chartData = { months, cats: Object.keys(CAT).map((k) => CAT[k as keyof typeof CAT]), catValues: Object.values(r.expenseByCategory) };
+const json = (x: unknown) => JSON.stringify(x).replace(/</g, '\\u003c');
+const compact = (n: number) => new Intl.NumberFormat('vi-VN', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
+const chartData = {
+  pieLabels: [`Cắm vỉ ${compact(cat.labor)}`, `Dọn vỉ ${compact(cat.contractor)}`, `Vật tư ${compact(vatTu)}`],
+  pieValues: [cat.labor, cat.contractor, vatTu],
+  barValues: [r.expenseTotal, r.cashIn, r.profit],
+};
+const CAT = { supply: 'Vật tư', labor: 'Cắm vỉ', contractor: 'Dọn vỉ', other: 'Khác' } as const;
+const rowsData: (string | number)[][] = [
+  ['Chỉ số', 'Giá trị (VNĐ)'],
+  ...metrics.map(([k, v]) => [k, v]),
+  [],
+  ['Chi tiết chi phí trong kỳ', ''],
+  ['Ngày', 'Loại', 'Hạng mục', 'Số tiền'],
+  ...detail.map((e) => [dmy(e.date), CAT[e.category], e.item, e.total]),
+];
 ---
-<Layout title="Báo cáo">
-  <form class="card mb-4 flex flex-wrap items-end gap-2">
-    <label><span class="label">Từ</span><input class="input" type="date" name="from" value={from} /></label>
-    <label><span class="label">Đến</span><input class="input" type="date" name="to" value={to} /></label>
-    <button class="btn btn-primary">Xem</button>
-    {quick.map(([l, f, t]) => <a class="btn" href={`/bao-cao?from=${f}&to=${t}`}>{l}</a>)}
+<Layout title="Thống kê báo cáo">
+  <h1 class="mb-3 text-center text-[40px] leading-tight font-bold">THỐNG KÊ BÁO CÁO</h1>
+
+  <form method="get" class="card mx-auto mb-3 flex flex-wrap items-end justify-center gap-2">
+    <div><span class="block text-base font-bold">Từ ngày</span><DateInput name="from" value={from} /></div>
+    <div><span class="block text-base font-bold">Đến ngày</span><DateInput name="to" value={to} /></div>
+    <button class="btn btn-blue">Xem</button>
   </form>
-  <p class="mb-2 text-sm text-label2">Kỳ {dmy(from)} – {dmy(to)}</p>
-  <section class="mb-4 grid gap-3 sm:grid-cols-3">
-    <div class="card"><span class="label">Doanh số (hàng đã giao)</span><Money value={r.sales} class="text-xl font-bold" /></div>
-    <div class="card"><span class="label">Thực thu (tiền đã nhận)</span><Money value={r.cashIn} class="text-xl font-bold" /></div>
-    <div class="card"><span class="label">Chi phí</span><Money value={r.expenseTotal} class="text-xl font-bold" /></div>
-    <div class="card"><span class="label">Lợi nhuận (doanh số − chi phí)</span><Money value={r.profit} class="text-xl font-bold text-accent" /></div>
-    <div class="card"><span class="label">Khách còn nợ (đơn hàng)</span><Money value={r.customerDebt} class="text-xl font-bold text-orange" /></div>
-    <div class="card"><span class="label">Sổ ghi nợ riêng (tổng)</span><Money value={familyTotal} class="text-xl font-bold text-orange" /></div>
-    <div class="card"><span class="label">Mình còn nợ người bán / nhân công</span><Money value={r.payables} class="text-xl font-bold text-red" /></div>
-  </section>
-  <section class="mb-4 grid gap-3 sm:grid-cols-2">
-    <div class="card"><h2 class="mb-2 font-semibold">Chi phí theo loại</h2>
-      <ul class="mb-2 text-sm">{Object.entries(r.expenseByCategory).map(([k, v]) => <li class="flex justify-between"><span>{CAT[k as keyof typeof CAT]}</span><Money value={v} /></li>)}</ul>
-      <canvas id="pie" height="220"></canvas></div>
-    <div class="card"><h2 class="mb-2 font-semibold">Doanh số theo tháng {year}</h2><canvas id="bar" height="220"></canvas></div>
-  </section>
-  <script type="application/json" id="chart-data" set:html={JSON.stringify(chartData)} />
+  <p class="mb-3 text-center text-sm text-label2">Kỳ {dmy(from)} – {dmy(to)}</p>
+
+  <div class="grid gap-4 lg:grid-cols-2">
+    <div class="grid content-start gap-3">
+      {metrics.map(([label, value]) => (
+        <div class="grid grid-cols-[1fr_auto] items-center gap-2">
+          <span class="text-[20px] font-bold">{label}:</span>
+          <div class="flex items-center gap-2">
+            <input class="input w-64 text-right text-[20px] font-bold tabular-nums" readonly value={`${vnd(value)} VNĐ`} />
+            {label === 'Tổng cây tồn kho' && <a href="/ton-kho" class="btn btn-cyan">Chỉnh sửa</a>}
+          </div>
+        </div>
+      ))}
+      <div class="mt-2 flex justify-between gap-2">
+        <button type="button" id="export" class="btn btn-green px-6">Xuất file Excel</button>
+        <a href="/khac" class="btn btn-pink px-6">Đóng</a>
+      </div>
+    </div>
+
+    <div class="grid content-start gap-4">
+      <div class="card">
+        <h2 class="mb-2 text-lg font-bold">CƠ CẤU KHOẢN CHI (VNĐ)</h2>
+        <canvas id="pie" height="240"></canvas>
+      </div>
+      <div class="card">
+        <h2 class="mb-2 text-lg font-bold">TỔNG QUAN TÀI CHÍNH (VNĐ)</h2>
+        <canvas id="bar" height="240"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <script type="application/json" id="chart-data" set:html={json(chartData)} />
+  <script type="application/json" id="rows-data" set:html={json(rowsData)} />
   <script is:inline src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <script is:inline src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script is:inline>
     const c = JSON.parse(document.getElementById('chart-data').textContent);
     const money = (v) => new Intl.NumberFormat('vi-VN').format(v) + ' đ';
-    new Chart(document.getElementById('pie'), { type: 'doughnut', data: { labels: c.cats, datasets: [{ data: c.catValues, backgroundColor: ['#007aff', '#ff9500', '#34c759', '#8e8e93'] }] },
-      options: { plugins: { tooltip: { callbacks: { label: (x) => `${x.label}: ${money(x.raw)}` } } } } });
-    new Chart(document.getElementById('bar'), { type: 'bar', data: { labels: ['T1','T2','T3','T4','T5','T6','T7','T8','T9','T10','T11','T12'], datasets: [{ label: 'Doanh số', data: c.months, backgroundColor: '#007aff', borderRadius: 6 }] },
-      options: { plugins: { legend: { display: false }, tooltip: { callbacks: { label: (x) => money(x.raw) } } }, scales: { y: { ticks: { callback: (v) => new Intl.NumberFormat('vi-VN', { notation: 'compact' }).format(v) } } } } });
+    new Chart(document.getElementById('pie'), {
+      type: 'doughnut',
+      data: { labels: c.pieLabels, datasets: [{ data: c.pieValues, backgroundColor: ['#4472C4', '#C0504D', '#9BBB59'] }] },
+      options: { plugins: { legend: { position: 'bottom', labels: { font: { size: 14 } } }, tooltip: { callbacks: { label: (x) => `${x.label}: ${money(x.raw)}` } } } },
+    });
+    new Chart(document.getElementById('bar'), {
+      type: 'bar',
+      data: { labels: ['Khoản chi', 'Khoản thu', 'Lợi nhuận'], datasets: [{ data: c.barValues, backgroundColor: ['#C0504D', '#9BBB59', '#4472C4'] }] },
+      options: { plugins: { legend: { display: false }, tooltip: { callbacks: { label: (x) => money(x.raw) } } },
+        scales: { y: { ticks: { callback: (v) => new Intl.NumberFormat('vi-VN', { notation: 'compact' }).format(v) } } } },
+    });
+    document.getElementById('export').addEventListener('click', () => {
+      const rows = JSON.parse(document.getElementById('rows-data').textContent);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'BaoCao');
+      XLSX.writeFile(wb, `BaoCao_${new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)}.xlsx`);
+    });
   </script>
 </Layout>
