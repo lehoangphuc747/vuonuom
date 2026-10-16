@@ -4,6 +4,7 @@ import Money from '../../components/Money.astro';
 import { db } from '../../lib/db';
 import * as s from '../../db/schema';
 import { loadOrders, customerOptions } from '../../lib/queries';
+import { toInt, today } from '../../lib/format';
 
 const d = db();
 let error = '';
@@ -15,6 +16,10 @@ if (Astro.request.method === 'POST') {
     const [c] = await d.insert(s.customers).values({
       name, phone: String(f.get('phone') ?? '').trim(), address: String(f.get('address') ?? '').trim(),
     }).returning({ id: s.customers.id });
+    const opening = toInt(f.get('opening'));
+    if (opening > 0) await d.insert(s.familyLedger).values({
+      customerId: c.id, date: String(f.get('opening_date') || today()), kind: 'lend', item: 'Nợ cũ chuyển sang', amount: opening,
+    });
     return Astro.redirect(`/khach-hang/${c.id}`);
   }
 }
@@ -48,10 +53,12 @@ const total = list.reduce((a, c) => a + c.debt, 0);
       </tbody>
     </table>
   </div>
-  <form method="post" class="card grid gap-2 sm:grid-cols-[1fr_1fr_2fr_auto]">
+  <form method="post" class="card grid gap-2 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1.5fr_1fr_auto_auto]">
     <input class="input" name="name" placeholder="Tên khách mới" required />
     <input class="input" name="phone" placeholder="SĐT" inputmode="tel" />
     <input class="input" name="address" placeholder="Địa chỉ" />
+    <input class="input" name="opening" inputmode="numeric" placeholder="Nợ cũ (nếu có)" />
+    <input class="input" type="date" name="opening_date" value={today()} title="Ngày ghi nợ cũ" />
     <button class="btn btn-primary">Thêm khách</button>
   </form>
 </Layout>
