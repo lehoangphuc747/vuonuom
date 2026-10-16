@@ -12,114 +12,173 @@ interface Props {
   errors?: string[];
   submitLabel: string;
   isEdit?: boolean;
+  /** true: trên máy tính, form nằm gọn trong 1 khung màn hình (trang dùng Layout fit). */
+  fit?: boolean;
 }
-const { mode, input, customers, varieties, errors = [], submitLabel, isEdit = false } = Astro.props;
+const { mode, input, customers, varieties, errors = [], submitLabel, isEdit = false, fit = false } = Astro.props;
 const d0 = today();
 const v: OrderInput = input ?? {
   status: mode, customerId: null, newCustomer: false, shipName: '', shipPhone: '', shipAddress: '',
   orderDate: d0, deliveryDate: d0, deliveryMethod: 'ship', note: '', discountMode: 'pct', discountValue: '0',
   discount: 0, deposit: 0, depositMethod: 'cash', items: [],
 };
-const rows = v.items.length ? v.items : [{ varietyId: 0, qty: 0, unit: '', price: 0 }];
 const customerSel = v.newCustomer ? 'new' : v.customerId ? String(v.customerId) : '';
+const json = (x: unknown) => JSON.stringify(x).replace(/</g, '\\u003c');
+const showPreorderLink = mode === 'delivered' && !isEdit;
+const tint = 'btn py-2.5 text-base font-semibold';
 ---
-{errors.length > 0 && <div class="err mb-4"><ul class="list-disc pl-5">{errors.map((e) => <li>{e}</li>)}</ul></div>}
-<form method="post" id="order-form" class="grid gap-4">
+<form method="post" id="order-form" class:list={['fit-form flex flex-col gap-2', fit && 'desk:h-full desk:min-h-0']}>
   <input type="hidden" name="_action" value="save" />
-  <section class="card grid gap-3 sm:grid-cols-2">
-    <label class="sm:col-span-2"><span class="label">Khách hàng</span>
-      <select class="input" name="customer_id" id="customer">
-        <option value="" selected={customerSel === ''}>{mode === 'preorder' ? '— Chọn khách —' : 'Khách lẻ'}</option>
-        <option value="new" selected={customerSel === 'new'}>+ Khách mới</option>
-        {customers.map((c) => <option value={c.id} selected={customerSel === String(c.id)}>{c.name}{c.phone ? ` · ${c.phone}` : ''}</option>)}
-      </select>
-    </label>
-    <p id="debt-info" class="text-sm text-amber-800 sm:col-span-2"></p>
-    <label><span class="label">Tên người nhận</span><input class="input" name="ship_name" id="ship_name" value={v.shipName} /></label>
-    <label><span class="label">Số điện thoại</span><input class="input" name="ship_phone" id="ship_phone" inputmode="tel" value={v.shipPhone} /></label>
-    <label class="sm:col-span-2"><span class="label">Địa chỉ giao</span><input class="input" name="ship_address" id="ship_address" value={v.shipAddress} /></label>
-    <label><span class="label">{mode === 'preorder' ? 'Ngày đặt' : 'Ngày lập'}</span><input class="input" type="date" name="order_date" value={v.orderDate} /></label>
-    <label><span class="label">{mode === 'preorder' ? 'Ngày giao dự kiến' : 'Ngày giao'}</span>
-      <input class="input" type="date" name="delivery_date" id="delivery_date" value={v.deliveryDate} />
-      <span id="lunar" class="text-xs text-stone-500">{lunar(v.deliveryDate)}</span>
-    </label>
-    <fieldset class="flex gap-4 text-sm sm:col-span-2">
+  {errors.length > 0 && <div class="err shrink-0"><ul class="list-disc pl-5">{errors.map((e) => <li>{e}</li>)}</ul></div>}
+
+  <section class="card grid shrink-0 gap-x-6 gap-y-2 !p-3 md:grid-cols-2">
+    <div class="grid content-start gap-2">
+      <label class="fld"><span class="label">Ngày giao</span>
+        <div class="flex items-center gap-2">
+          <input class="input" type="date" name="delivery_date" id="delivery_date" value={v.deliveryDate} />
+          <span id="lunar" class="whitespace-nowrap rounded border border-stone-200 bg-stone-50 px-2 py-1 text-sm text-stone-600">{lunar(v.deliveryDate)}</span>
+        </div>
+      </label>
+      <label class="fld"><span class="label">Khách hàng</span>
+        <div class="grid grid-cols-2 gap-2">
+          <select class="input" name="customer_id" id="customer">
+            <option value="" selected={customerSel === ''}>{mode === 'preorder' ? '— Chọn khách —' : 'Khách lẻ'}</option>
+            <option value="new" selected={customerSel === 'new'}>+ Khách mới</option>
+            {customers.map((c) => <option value={c.id} selected={customerSel === String(c.id)}>{c.name}{c.phone ? ` · ${c.phone}` : ''}</option>)}
+          </select>
+          <input class="input" name="ship_name" id="ship_name" value={v.shipName} placeholder="Tên người nhận" aria-label="Tên người nhận" />
+        </div>
+      </label>
+      <label class="fld"><span class="label">Số điện thoại</span><input class="input" name="ship_phone" id="ship_phone" inputmode="tel" value={v.shipPhone} /></label>
+      <label class="fld"><span class="label">Địa chỉ</span><input class="input" name="ship_address" id="ship_address" value={v.shipAddress} /></label>
+    </div>
+    <div class="grid content-start gap-2">
+      <label class="fld"><span class="label">Công nợ cũ</span><input class="input bg-stone-50 font-semibold text-amber-800" id="debt-info" readonly tabindex="-1" /></label>
+      <label class="fld"><span class="label">Giảm giá</span>
+        <div class="flex gap-2">
+          <input class="input" name="discount_value" id="discount_value" inputmode="decimal" value={v.discountValue} />
+          <select class="input w-20" name="discount_mode" id="discount_mode" aria-label="Kiểu giảm giá">
+            <option value="pct" selected={v.discountMode === 'pct'}>%</option>
+            <option value="vnd" selected={v.discountMode === 'vnd'}>đ</option>
+          </select>
+        </div>
+      </label>
+      <label class="fld"><span class="label">Ghi chú</span><input class="input" name="note" value={v.note} /></label>
+    </div>
+    <div class="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm text-stone-600 md:col-span-2">
+      <label class="flex items-center gap-2">{mode === 'preorder' ? 'Ngày đặt' : 'Ngày lập'}
+        <input class="input !w-auto" type="date" name="order_date" value={v.orderDate} /></label>
       <label><input type="radio" name="delivery_method" value="ship" checked={v.deliveryMethod === 'ship'} /> Giao tận nơi</label>
       <label><input type="radio" name="delivery_method" value="pickup" checked={v.deliveryMethod === 'pickup'} /> Khách đến lấy</label>
-    </fieldset>
-  </section>
-
-  <section class="card">
-    <h2 class="mb-2 font-semibold">Hàng hóa</h2>
-    <div id="items" class="grid gap-2">
-      {rows.map((it) => (
-        <div class="item-row grid grid-cols-[2fr_1fr_1fr_1.5fr_auto] gap-2">
-          <select class="input variety" name="variety_id">
-            <option value="">— Loại giống —</option>
-            {varieties.map((x) => <option value={x.id} selected={x.id === it.varietyId}>{x.name}</option>)}
-          </select>
-          <input class="input qty" name="qty" inputmode="decimal" placeholder="SL" value={it.qty || ''} />
-          <input class="input unit" name="unit" placeholder="ĐVT" value={it.unit} />
-          <input class="input price money" name="price" inputmode="numeric" placeholder="Đơn giá" value={it.price ? vnd(it.price) : ''} />
-          <button type="button" class="btn btn-danger remove" aria-label="Xóa dòng">✕</button>
-        </div>
-      ))}
     </div>
-    <button type="button" id="add-row" class="btn mt-2">+ Thêm loại giống</button>
   </section>
 
-  <section class="card grid gap-3 sm:grid-cols-2">
-    <label><span class="label">Giảm giá</span>
-      <div class="flex gap-2">
-        <input class="input" name="discount_value" id="discount_value" inputmode="decimal" value={v.discountValue} />
-        <select class="input w-24" name="discount_mode" id="discount_mode">
-          <option value="pct" selected={v.discountMode === 'pct'}>%</option>
-          <option value="vnd" selected={v.discountMode === 'vnd'}>đ</option>
-        </select>
-      </div>
-    </label>
+  <hr class="shrink-0 border-stone-300" />
+
+  <div class="grid shrink-0 grid-cols-2 gap-2 sm:grid-cols-[3fr_1fr_1fr_1.5fr_auto]" id="entry">
+    <select class="input col-span-2 sm:col-span-1" id="e-variety" aria-label="Loại giống">
+      <option value="">— Loại giống —</option>
+      {varieties.map((x) => <option value={x.id}>{x.name}</option>)}
+    </select>
+    <input class="input" id="e-qty" inputmode="decimal" placeholder="Số lượng" aria-label="Số lượng" />
+    <input class="input" id="e-unit" placeholder="ĐVT" aria-label="Đơn vị tính" />
+    <input class="input money" id="e-price" inputmode="numeric" placeholder="Đơn giá" aria-label="Đơn giá" />
+    <button type="button" id="add-item" class="btn col-span-2 border-green-600 bg-green-100 text-green-900 hover:bg-green-200 sm:col-span-1">Thêm sản phẩm</button>
+  </div>
+
+  <div class:list={['card min-h-24 overflow-y-auto !p-0', fit && 'desk:min-h-0 desk:flex-1']}>
+    <table class="tbl">
+      <thead class="sticky top-0 bg-stone-100">
+        <tr><th class="w-10">STT</th><th>Loại giống</th><th class="text-right">Số lượng</th><th>ĐVT</th>
+          <th class="text-right">Đơn giá</th><th class="text-right">Thành tiền</th><th class="w-10"></th></tr>
+      </thead>
+      <tbody id="items"></tbody>
+    </table>
+    <p id="items-empty" class="p-3 text-sm text-stone-500">Chưa có sản phẩm. Chọn loại giống, nhập số lượng rồi bấm "Thêm sản phẩm". Bấm vào một dòng để sửa.</p>
+  </div>
+
+  <div class="flex shrink-0 flex-wrap items-end justify-end gap-x-6 gap-y-2 text-sm">
+    <div class="text-right"><div class="text-xs text-stone-500">Tổng tiền hàng</div><div class="font-medium tabular-nums" id="t-gross">0</div></div>
+    <div class="text-right"><div class="text-xs text-stone-500">Giảm giá</div><div class="tabular-nums" id="t-discount">0</div></div>
+    <div class="text-right"><div class="text-xs text-stone-500">Phải trả</div><div class="text-base font-bold tabular-nums" id="t-payable">0</div></div>
     {!isEdit && (
-      <label><span class="label">{mode === 'preorder' ? 'Tiền cọc' : 'Khách trả ngay'}</span>
-        <div class="flex gap-2">
-          <input class="input money" name="deposit" id="deposit" inputmode="numeric" value={v.deposit ? vnd(v.deposit) : ''} />
-          <select class="input w-36" name="deposit_method">
+      <div>
+        <div class="text-xs text-stone-500">{mode === 'preorder' ? 'Tiền cọc' : 'Đã thanh toán'}
+          <button type="button" id="pay-full" class="ml-2 text-green-800 underline">Trả đủ</button></div>
+        <div class="flex gap-1">
+          <input class="input money !w-32" name="deposit" id="deposit" inputmode="numeric" aria-label="Tiền cọc / đã thanh toán" value={v.deposit ? vnd(v.deposit) : ''} />
+          <select class="input !w-32" name="deposit_method" aria-label="Hình thức thanh toán">
             <option value="cash" selected={v.depositMethod === 'cash'}>Tiền mặt</option>
             <option value="transfer" selected={v.depositMethod === 'transfer'}>Chuyển khoản</option>
           </select>
         </div>
-        <button type="button" id="pay-full" class="mt-1 text-sm text-green-800 underline">Trả đủ</button>
-      </label>
+      </div>
     )}
-    <label class="sm:col-span-2"><span class="label">Ghi chú</span><input class="input" name="note" value={v.note} /></label>
-    <dl class="grid grid-cols-2 gap-1 text-sm sm:col-span-2">
-      <dt>Tổng tiền hàng</dt><dd class="text-right tabular-nums" id="t-gross">0</dd>
-      <dt>Giảm giá</dt><dd class="text-right tabular-nums" id="t-discount">0</dd>
-      <dt class="font-semibold">Phải trả</dt><dd class="text-right font-semibold tabular-nums" id="t-payable">0</dd>
-      {!isEdit && <><dt>Còn lại</dt><dd class="text-right tabular-nums" id="t-due">0</dd></>}
-    </dl>
-  </section>
+    {!isEdit && <div class="text-right"><div class="text-xs text-stone-500">Còn lại</div><div class="text-base font-bold tabular-nums text-red-700" id="t-due">0</div></div>}
+  </div>
 
-  <div class="flex gap-2"><button class="btn btn-primary px-6 py-3 text-base">{submitLabel}</button></div>
+  <div class="grid shrink-0 auto-cols-fr grid-flow-row grid-cols-2 gap-2 sm:grid-flow-col sm:grid-cols-none">
+    <button class:list={[tint, 'border-green-600 bg-green-100 text-green-900 hover:bg-green-200']}>{submitLabel}</button>
+    {showPreorderLink && <a id="preorder-link" href="/dat-truoc/moi" class:list={[tint, 'border-emerald-600 bg-emerald-100 text-emerald-900 opacity-40 hover:bg-emerald-200']}>Đặt trước</a>}
+    <button type="button" id="clear-form" class:list={[tint, 'border-red-500 bg-red-100 text-red-800 hover:bg-red-200']}>Xóa</button>
+    <button type="button" id="go-back" class:list={[tint, 'border-amber-500 bg-amber-100 text-amber-900 hover:bg-amber-200']}>Quay lại</button>
+  </div>
 </form>
 
-<script type="application/json" id="customers-data" set:html={JSON.stringify(customers)} />
-<script type="application/json" id="varieties-data" set:html={JSON.stringify(varieties)} />
+<script type="application/json" id="customers-data" set:html={json(customers)} />
+<script type="application/json" id="varieties-data" set:html={json(varieties)} />
+<script type="application/json" id="items-data" set:html={json(v.items)} />
 
 <script>
   import { lunarLabel } from '../lib/lunar';
+  type Item = { varietyId: number; qty: number; unit: string; price: number };
   const $ = <T extends Element = HTMLInputElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
-  const customers = JSON.parse($('#customers-data').textContent!) as { id: number; name: string; phone: string; address: string; debt: number; lastDiscountPct: number }[];
-  const varieties = JSON.parse($('#varieties-data').textContent!) as { id: number; unit: string; defaultPrice: number }[];
+  const data = <T,>(id: string) => JSON.parse($(id).textContent!) as T;
+  const customers = data<{ id: number; name: string; phone: string; address: string; debt: number; lastDiscountPct: number }[]>('#customers-data');
+  const varieties = data<{ id: number; name: string; unit: string; defaultPrice: number }[]>('#varieties-data');
+  const vname = new Map(varieties.map((x) => [x.id, x.name]));
   const fmt = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   const int = (s: string) => Number(s.replace(/[^\d-]/g, '')) || 0;
   const qty = (s: string) => Number(s.replace(',', '.')) || 0;
-  const items = $<HTMLDivElement>('#items');
+
+  const form = $<HTMLFormElement>('#order-form');
+  const tbody = $<HTMLTableSectionElement>('#items');
+  const eVar = $<HTMLSelectElement>('#e-variety'), eQty = $('#e-qty'), eUnit = $('#e-unit'), ePrice = $('#e-price');
+  const addBtn = $<HTMLButtonElement>('#add-item');
+  let editing: HTMLTableRowElement | null = null;
+
+  const itemOf = (tr: HTMLElement) => JSON.parse(tr.dataset.item!) as Item;
+  const rows = () => [...tbody.rows];
+
+  function fillRow(tr: HTMLTableRowElement, it: Item) {
+    tr.dataset.item = JSON.stringify(it);
+    tr.className = 'item-row cursor-pointer hover:bg-green-50';
+    tr.replaceChildren();
+    const cell = (text: string, cls = '') => { const c = tr.insertCell(); c.textContent = text; c.className = cls; return c; };
+    cell('', 'stt text-center');
+    cell(vname.get(it.varietyId) ?? '?');
+    cell(String(it.qty), 'text-right');
+    cell(it.unit);
+    cell(fmt(it.price), 'text-right tabular-nums');
+    cell(fmt(Math.round(it.qty * it.price)), 'text-right font-medium tabular-nums');
+    const last = tr.insertCell();
+    const x = document.createElement('button');
+    x.type = 'button'; x.className = 'btn btn-danger remove !px-2 !py-0.5'; x.textContent = '✕'; x.setAttribute('aria-label', 'Xóa dòng');
+    last.append(x);
+    for (const [k, val] of [['variety_id', it.varietyId], ['qty', it.qty], ['unit', it.unit], ['price', it.price]] as const) {
+      const h = document.createElement('input');
+      h.type = 'hidden'; h.name = k; h.value = String(val);
+      last.append(h);
+    }
+  }
+
+  function renumber() {
+    rows().forEach((tr, i) => ((tr.querySelector('.stt') as HTMLElement).textContent = String(i + 1)));
+    $('#items-empty').classList.toggle('hidden', rows().length > 0);
+  }
 
   function recalc() {
-    let gross = 0;
-    items.querySelectorAll('.item-row').forEach((r) => {
-      gross += Math.round(qty($('.qty', r).value) * int($('.price', r).value));
-    });
+    const gross = rows().reduce((a, tr) => { const it = itemOf(tr); return a + Math.round(it.qty * it.price); }, 0);
     const mode = $<HTMLSelectElement>('#discount_mode').value;
     const dv = $('#discount_value').value;
     const discount = mode === 'pct' ? Math.round((gross * qty(dv)) / 100) : int(dv);
@@ -133,30 +192,61 @@ const customerSel = v.newCustomer ? 'new' : v.customerId ? String(v.customerId) 
     return payable;
   }
 
-  items.addEventListener('change', (e) => {
-    const t = e.target as HTMLSelectElement;
-    if (!t.classList.contains('variety')) return;
-    const row = t.closest('.item-row')!;
-    const v = varieties.find((x) => x.id === Number(t.value));
-    if (v) {
-      if (!$('.unit', row).value) $('.unit', row).value = v.unit;
-      if (!$('.price', row).value) $('.price', row).value = fmt(v.defaultPrice);
+  function resetEntry() {
+    eVar.value = ''; eQty.value = ''; eUnit.value = ''; ePrice.value = '';
+    editing?.classList.remove('bg-amber-50');
+    editing = null;
+    addBtn.textContent = 'Thêm sản phẩm';
+  }
+
+  function readEntry(): Item | null {
+    const varietyId = Number(eVar.value), q = qty(eQty.value);
+    if (!varietyId || q <= 0) return null;
+    const unit = eUnit.value.trim() || varieties.find((x) => x.id === varietyId)?.unit || '';
+    return { varietyId, qty: q, unit, price: int(ePrice.value) };
+  }
+
+  function commitEntry() {
+    const it = readEntry();
+    if (!it) { (eVar.value ? eQty : eVar).focus(); return false; }
+    const tr = editing ?? tbody.insertRow();
+    fillRow(tr, it);
+    resetEntry();
+    renumber(); recalc();
+    return true;
+  }
+
+  addBtn.addEventListener('click', commitEntry);
+  [eVar, eQty, eUnit, ePrice].forEach((el) => el.addEventListener('keydown', (e) => {
+    if ((e as KeyboardEvent).key === 'Enter') { e.preventDefault(); commitEntry(); }
+  }));
+  eVar.addEventListener('change', () => {
+    const x = varieties.find((y) => y.id === Number(eVar.value));
+    if (!x) return;
+    if (!eUnit.value) eUnit.value = x.unit;
+    if (!ePrice.value) ePrice.value = fmt(x.defaultPrice);
+  });
+  tbody.addEventListener('click', (e) => {
+    const tr = (e.target as HTMLElement).closest('tr');
+    if (!tr) return;
+    if ((e.target as HTMLElement).closest('.remove')) {
+      if (tr === editing) resetEntry();
+      tr.remove(); renumber(); recalc();
+      return;
     }
-    recalc();
+    const it = itemOf(tr);
+    resetEntry();
+    editing = tr;
+    tr.classList.add('bg-amber-50');
+    eVar.value = String(it.varietyId); eQty.value = String(it.qty); eUnit.value = it.unit; ePrice.value = it.price ? fmt(it.price) : '';
+    addBtn.textContent = 'Cập nhật';
+    eQty.focus();
   });
-  items.addEventListener('click', (e) => {
-    const b = (e.target as HTMLElement).closest('.remove');
-    if (!b) return;
-    if (items.querySelectorAll('.item-row').length > 1) b.closest('.item-row')!.remove();
-    recalc();
-  });
-  $('#add-row').addEventListener('click', () => {
-    const first = items.querySelector('.item-row')!;
-    const row = first.cloneNode(true) as HTMLElement;
-    row.querySelectorAll('input').forEach((i) => (i.value = ''));
-    row.querySelector('select')!.selectedIndex = 0;
-    items.append(row);
-  });
+  form.addEventListener('submit', () => { if (readEntry()) commitEntry(); });
+
+  data<Item[]>('#items-data').forEach((it) => fillRow(tbody.insertRow(), it));
+  renumber();
+
   document.addEventListener('input', (e) => {
     const t = e.target as HTMLInputElement;
     if (t.classList.contains('money')) {
@@ -173,9 +263,11 @@ const customerSel = v.newCustomer ? 'new' : v.customerId ? String(v.customerId) 
   });
 
   const sel = $<HTMLSelectElement>('#customer');
+  const preorderLink = document.querySelector('#preorder-link');
   function onCustomer(fill: boolean) {
     const c = customers.find((x) => String(x.id) === sel.value);
-    $('#debt-info').textContent = c && c.debt > 0 ? `Công nợ hiện tại: ${fmt(c.debt)} đ` : '';
+    $('#debt-info').value = c ? `${fmt(c.debt)} đ` : '';
+    preorderLink?.classList.toggle('opacity-40', sel.value === '');
     if (!fill) return;
     $('#ship_name').value = c?.name ?? '';
     $('#ship_phone').value = c?.phone ?? '';
@@ -192,5 +284,7 @@ const customerSel = v.newCustomer ? 'new' : v.customerId ? String(v.customerId) 
   $('#delivery_date').addEventListener('change', (e) => {
     $('#lunar').textContent = lunarLabel((e.target as HTMLInputElement).value);
   });
+  $('#clear-form').addEventListener('click', () => location.assign(location.pathname));
+  $('#go-back').addEventListener('click', () => history.back());
   recalc();
 </script>

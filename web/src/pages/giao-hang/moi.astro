@@ -15,13 +15,13 @@ if (Astro.request.method === 'POST') {
   ({ errors, input } = r);
   if (!errors.length) {
     const id = await createOrder(d, r.input);
-    return Astro.redirect(`/hoa-don/${id}?moi=1`);
+    return Astro.redirect(`/hoa-don/${id}/in`);
   }
 }
 const orders = await loadOrders(d);
 const customers = await customerOptions(d, orders);
 const varieties = await d.select().from(s.varieties).where(eq(s.varieties.active, true)).orderBy(asc(s.varieties.name));
 ---
-<Layout title="Tạo phiếu giao hàng">
-  <OrderForm mode="delivered" input={input} customers={customers} varieties={varieties} errors={errors} submitLabel="Lưu phiếu giao" />
+<Layout title="Tạo phiếu giao hàng" fit>
+  <OrderForm mode="delivered" input={input} customers={customers} varieties={varieties} errors={errors} submitLabel="Lưu và in" fit />
 </Layout>

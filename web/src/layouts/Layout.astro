@@ -1,7 +1,7 @@
 ---
 import '../styles/global.css';
-interface Props { title: string }
-const { title } = Astro.props;
+interface Props { title: string; fit?: boolean }
+const { title, fit = false } = Astro.props;
 const nav: [string, string][] = [
   ['/', 'Trang chủ'], ['/giao-hang/moi', 'Giao hàng'], ['/dat-truoc', 'Đặt trước'],
   ['/hoa-don', 'Hóa đơn'], ['/khach-hang', 'Khách hàng'], ['/ton-kho', 'Tồn kho'],
@@ -17,14 +17,14 @@ const active = (h: string) => (h === '/' ? path === '/' : path.startsWith(h.spli
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title} · Vườn Ươm</title>
   </head>
-  <body class="min-h-screen bg-stone-50 text-stone-900">
-    <nav class="overflow-x-auto bg-green-800 text-white print:hidden">
+  <body class:list={['min-h-screen bg-stone-50 text-stone-900', fit && 'desk:flex desk:h-dvh desk:min-h-0 desk:flex-col']}>
+    <nav class="shrink-0 overflow-x-auto bg-green-800 text-white print:hidden">
       <div class="flex gap-1 whitespace-nowrap px-2 py-2 text-sm">
         {nav.map(([h, l]) => <a href={h} class:list={['rounded px-3 py-2', active(h) && 'bg-green-950']}>{l}</a>)}
       </div>
     </nav>
-    <main class="mx-auto max-w-5xl p-4 print:max-w-none print:p-0">
-      <h1 class="mb-4 text-xl font-bold print:hidden">{title}</h1>
+    <main class:list={['mx-auto w-full print:max-w-none print:p-0', fit ? 'max-w-6xl p-2 desk:min-h-0 desk:flex-1' : 'max-w-5xl p-4']}>
+      <h1 class:list={['print:hidden', fit ? 'sr-only' : 'mb-4 text-xl font-bold']}>{title}</h1>
       <slot />
     </main>
   </body>

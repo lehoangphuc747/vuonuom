@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Màn hình máy tính đủ cao: các trang "fit" nằm gọn trong 1 khung, không cuộn trang. */
+@custom-variant desk (@media (min-width: 1024px) and (min-height: 600px));
+
 @layer components {
   .btn { @apply inline-flex items-center justify-center gap-1 rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-medium hover:bg-stone-100 active:bg-stone-200; }
   .btn-primary { @apply border-green-700 bg-green-700 text-white hover:bg-green-800; }
@@ -10,5 +13,8 @@
   .tbl { @apply w-full text-sm; }
   .tbl th { @apply border-b border-stone-200 px-2 py-2 text-left font-semibold text-stone-600; }
   .tbl td { @apply border-b border-stone-100 px-2 py-2 align-top; }
+  .fld { @apply block desk:grid desk:grid-cols-[6.5rem_1fr] desk:items-center desk:gap-2; }
+  .fld > .label { @apply desk:mb-0; }
+  .fit-form .input { @apply desk:py-1.5 desk:text-sm; }
   .err { @apply rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800; }
 }
