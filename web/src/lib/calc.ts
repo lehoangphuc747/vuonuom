@@ -1,0 +1,114 @@
+export type Status = 'preorder' | 'delivered' | 'cancelled';
+export type Category = 'supply' | 'labor' | 'contractor' | 'other';
+
+export interface OrderLike {
+  id: number;
+  customerId: number | null;
+  status: Status;
+  deliveryDate: string;
+  discount: number;
+  items: { varietyId: number; qty: number; price: number }[];
+  payments: { date: string; amount: number }[];
+}
+export interface ExpenseLike { category: Category; date: string; total: number; payments: { amount: number }[] }
+export interface Period { from: string; to: string }
+
+export const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+export const lineTotal = (i: { qty: number; price: number }) => Math.round(i.qty * i.price);
+
+export function orderTotals(o: Pick<OrderLike, 'discount' | 'items' | 'payments'>) {
+  const gross = sum(o.items.map(lineTotal));
+  const payable = gross - o.discount;
+  const paid = sum(o.payments.map((p) => p.amount));
+  return { gross, payable, paid, due: payable - paid };
+}
+
+export function customerDebt(orders: OrderLike[], customerId?: number) {
+  return sum(
+    orders
+      .filter((o) => o.status === 'delivered' && (customerId === undefined || o.customerId === customerId))
+      .map((o) => orderTotals(o).due),
+  );
+}
+
+export function allocateFifo(orders: OrderLike[], amount: number) {
+  const open = orders
+    .filter((o) => o.status === 'delivered')
+    .map((o) => ({ o, due: orderTotals(o).due }))
+    .filter((x) => x.due > 0)
+    .sort((a, b) => a.o.deliveryDate.localeCompare(b.o.deliveryDate) || a.o.id - b.o.id);
+  const allocations: { orderId: number; amount: number }[] = [];
+  let leftover = amount;
+  for (const { o, due } of open) {
+    if (leftover <= 0) break;
+    const a = Math.min(due, leftover);
+    allocations.push({ orderId: o.id, amount: a });
+    leftover -= a;
+  }
+  return { allocations, leftover };
+}
+
+export function stockByVariety(moves: { varietyId: number; qty: number }[], orders: OrderLike[]) {
+  const m = new Map<number, { onHand: number; reserved: number; available: number }>();
+  const get = (id: number) => {
+    let v = m.get(id);
+    if (!v) m.set(id, (v = { onHand: 0, reserved: 0, available: 0 }));
+    return v;
+  };
+  for (const mv of moves) get(mv.varietyId).onHand += mv.qty;
+  for (const o of orders)
+    for (const it of o.items) {
+      if (o.status === 'delivered') get(it.varietyId).onHand -= it.qty;
+      else if (o.status === 'preorder') get(it.varietyId).reserved += it.qty;
+    }
+  for (const v of m.values()) v.available = v.onHand - v.reserved;
+  return m;
+}
+
+export const expenseDue = (e: ExpenseLike) => e.total - sum(e.payments.map((p) => p.amount));
+
+const inPeriod = (d: string, p: Period) => d >= p.from && d <= p.to;
+
+export function periodReport(p: Period, orders: OrderLike[], expenses: ExpenseLike[]) {
+  const sales = sum(
+    orders.filter((o) => o.status === 'delivered' && inPeriod(o.deliveryDate, p)).map((o) => orderTotals(o).payable),
+  );
+  const cashIn = sum(
+    orders
+      .filter((o) => o.status !== 'cancelled')
+      .flatMap((o) => o.payments)
+      .filter((x) => inPeriod(x.date, p))
+      .map((x) => x.amount),
+  );
+  const expenseByCategory: Record<Category, number> = { supply: 0, labor: 0, contractor: 0, other: 0 };
+  for (const e of expenses) if (inPeriod(e.date, p)) expenseByCategory[e.category] += e.total;
+  const expenseTotal = sum(Object.values(expenseByCategory));
+  return {
+    sales, cashIn, expenseByCategory, expenseTotal,
+    profit: sales - expenseTotal,
+    customerDebt: customerDebt(orders),
+    payables: sum(expenses.map(expenseDue)),
+  };
+}
+
+export function monthlySales(year: number, orders: OrderLike[]) {
+  const m = Array<number>(12).fill(0);
+  for (const o of orders) {
+    if (o.status !== 'delivered' || !o.deliveryDate.startsWith(`${year}-`)) continue;
+    m[Number(o.deliveryDate.slice(5, 7)) - 1] += orderTotals(o).payable;
+  }
+  return m;
+}
+
+export function familyBalance(entries: { kind: 'lend' | 'collect' | 'repay'; amount: number }[]) {
+  return sum(entries.map((e) => (e.kind === 'repay' ? -e.amount : e.amount)));
+}
+
+export function lastDiscountPct(orders: OrderLike[], customerId: number) {
+  const last = orders
+    .filter((o) => o.customerId === customerId && o.status !== 'cancelled')
+    .sort((a, b) => b.deliveryDate.localeCompare(a.deliveryDate) || b.id - a.id)[0];
+  if (!last) return 0;
+  const { gross } = orderTotals(last);
+  return gross > 0 ? Math.round((last.discount / gross) * 10000) / 100 : 0;
+}

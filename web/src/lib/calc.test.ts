@@ -1,0 +1,107 @@
+import { describe, it, expect } from 'vitest';
+import {
+  orderTotals, customerDebt, allocateFifo, stockByVariety, periodReport,
+  monthlySales, familyBalance, expenseDue, lastDiscountPct, type OrderLike,
+} from './calc';
+
+const o = (p: Partial<OrderLike> & { id: number }): OrderLike => ({
+  customerId: 1, status: 'delivered', deliveryDate: '2026-03-01', discount: 0, items: [], payments: [], ...p,
+});
+
+describe('orderTotals', () => {
+  it('tính tổng, giảm giá, đã trả, còn nợ', () => {
+    const t = orderTotals(o({ id: 1, discount: 100_000,
+      items: [{ varietyId: 1, qty: 10, price: 190_000 }, { varietyId: 1, qty: 0.5, price: 100_000 }],
+      payments: [{ date: '2026-03-01', amount: 500_000 }, { date: '2026-03-05', amount: 300_000 }] }));
+    expect(t).toEqual({ gross: 1_950_000, payable: 1_850_000, paid: 800_000, due: 1_050_000 });
+  });
+});
+
+describe('customerDebt', () => {
+  const orders = [
+    o({ id: 1, items: [{ varietyId: 1, qty: 1, price: 1_000 }] }),
+    o({ id: 2, items: [{ varietyId: 1, qty: 1, price: 2_000 }], payments: [{ date: '2026-03-02', amount: 500 }] }),
+    o({ id: 3, status: 'cancelled', items: [{ varietyId: 1, qty: 1, price: 9_000 }] }),
+    o({ id: 4, status: 'preorder', items: [{ varietyId: 1, qty: 1, price: 9_000 }] }),
+    o({ id: 5, customerId: 2, items: [{ varietyId: 1, qty: 1, price: 7_000 }] }),
+  ];
+  it('chỉ cộng đơn đã giao của đúng khách', () => expect(customerDebt(orders, 1)).toBe(2_500));
+  it('không truyền khách → tổng tất cả', () => expect(customerDebt(orders)).toBe(9_500));
+});
+
+describe('allocateFifo', () => {
+  const orders = [
+    o({ id: 2, deliveryDate: '2026-02-01', items: [{ varietyId: 1, qty: 1, price: 3_000 }] }),
+    o({ id: 1, deliveryDate: '2026-01-01', items: [{ varietyId: 1, qty: 1, price: 1_000 }] }),
+    o({ id: 3, deliveryDate: '2026-03-01', items: [{ varietyId: 1, qty: 1, price: 5_000 }] }),
+  ];
+  it('trả đơn cũ nhất trước', () => {
+    expect(allocateFifo(orders, 2_500)).toEqual({
+      allocations: [{ orderId: 1, amount: 1_000 }, { orderId: 2, amount: 1_500 }], leftover: 0 });
+  });
+  it('trả dư → leftover', () => expect(allocateFifo(orders, 10_000).leftover).toBe(1_000));
+});
+
+describe('stockByVariety', () => {
+  it('nhập − đã giao, bỏ đơn hủy, đặt trước là giữ chỗ', () => {
+    const s = stockByVariety(
+      [{ varietyId: 1, qty: 100 }, { varietyId: 1, qty: 20 }, { varietyId: 1, qty: -5 }],
+      [
+        o({ id: 1, items: [{ varietyId: 1, qty: 30, price: 1 }] }),
+        o({ id: 2, status: 'cancelled', items: [{ varietyId: 1, qty: 50, price: 1 }] }),
+        o({ id: 3, status: 'preorder', items: [{ varietyId: 1, qty: 10, price: 1 }] }),
+      ]);
+    expect(s.get(1)).toEqual({ onHand: 85, reserved: 10, available: 75 });
+  });
+});
+
+describe('periodReport', () => {
+  it('không cộng trùng doanh thu', () => {
+    const orders = [
+      o({ id: 1, deliveryDate: '2026-03-10', discount: 1_000, items: [{ varietyId: 1, qty: 1, price: 10_000 }],
+        payments: [{ date: '2026-02-20', amount: 4_000 }, { date: '2026-03-10', amount: 5_000 }] }),
+      o({ id: 2, status: 'preorder', deliveryDate: '2026-04-01', items: [{ varietyId: 1, qty: 1, price: 8_000 }],
+        payments: [{ date: '2026-03-15', amount: 2_000 }] }),
+    ];
+    const expenses = [
+      { category: 'supply' as const, date: '2026-03-01', total: 3_000, payments: [{ amount: 1_000 }] },
+      { category: 'labor' as const, date: '2026-03-31', total: 1_000, payments: [] },
+      { category: 'other' as const, date: '2026-04-01', total: 99_000, payments: [{ amount: 99_000 }] },
+    ];
+    const r = periodReport({ from: '2026-03-01', to: '2026-03-31' }, orders, expenses);
+    expect(r.sales).toBe(9_000);
+    expect(r.cashIn).toBe(7_000);
+    expect(r.expenseByCategory).toEqual({ supply: 3_000, labor: 1_000, contractor: 0, other: 0 });
+    expect(r.expenseTotal).toBe(4_000);
+    expect(r.profit).toBe(5_000);
+    expect(r.customerDebt).toBe(0);
+    expect(r.payables).toBe(3_000);
+  });
+});
+
+describe('monthlySales', () => {
+  it('12 tháng, chỉ đơn đã giao trong năm', () => {
+    const m = monthlySales(2026, [
+      o({ id: 1, deliveryDate: '2026-01-05', items: [{ varietyId: 1, qty: 1, price: 100 }] }),
+      o({ id: 2, deliveryDate: '2026-01-20', items: [{ varietyId: 1, qty: 1, price: 50 }] }),
+      o({ id: 3, deliveryDate: '2025-12-31', items: [{ varietyId: 1, qty: 1, price: 999 }] }),
+    ]);
+    expect(m).toHaveLength(12);
+    expect(m[0]).toBe(150);
+    expect(m[11]).toBe(0);
+  });
+});
+
+describe('khác', () => {
+  it('familyBalance = lend + collect − repay', () =>
+    expect(familyBalance([{ kind: 'lend', amount: 20 }, { kind: 'collect', amount: 5 }, { kind: 'repay', amount: 8 }])).toBe(17));
+  it('expenseDue', () => expect(expenseDue({ category: 'supply', date: '2026-01-01', total: 10, payments: [{ amount: 4 }] })).toBe(6));
+  it('lastDiscountPct lấy đơn gần nhất của khách', () => {
+    const orders = [
+      o({ id: 1, deliveryDate: '2026-01-01', discount: 50, items: [{ varietyId: 1, qty: 1, price: 1_000 }] }),
+      o({ id: 2, deliveryDate: '2026-02-01', discount: 100, items: [{ varietyId: 1, qty: 1, price: 1_000 }] }),
+    ];
+    expect(lastDiscountPct(orders, 1)).toBe(10);
+    expect(lastDiscountPct(orders, 99)).toBe(0);
+  });
+});
