@@ -1,0 +1,262 @@
+---
+import Layout from '../layouts/Layout.astro';
+import DateInput from '../components/DateInput.astro';
+import { db } from '../lib/db';
+import * as s from '../db/schema';
+import { loadOrders, customerOptions } from '../lib/queries';
+import { orderTotals, stockByVariety, sum } from '../lib/calc';
+import { dmy, vnd, today } from '../lib/format';
+
+const d = db();
+const p = Astro.url.searchParams;
+const loai = p.get('loai') === 'dat-truoc' ? 'dat-truoc' : 'don-hang';
+const isPre = loai === 'dat-truoc';
+const d0 = today();
+const from = p.get('from') || `${d0.slice(0, 7)}-01`;
+const to = p.get('to') || d0;
+const q = (p.get('q') ?? '').trim().toLowerCase();
+const ok = p.get('ok') === '1';
+const back = Astro.url.pathname + Astro.url.search;
+
+const [orders, varieties, moves] = await Promise.all([
+  loadOrders(d), d.select().from(s.varieties), d.select().from(s.stockMoves),
+]);
+const customers = await customerOptions(d, orders);
+const vname = new Map(varieties.map((v) => [v.id, v.name]));
+const json = (x: unknown) => JSON.stringify(x).replace(/</g, '\\u003c');
+
+const status = isPre ? 'preorder' : 'delivered';
+const list = orders.filter((o) =>
+  o.status === status && o.deliveryDate >= from && o.deliveryDate <= to &&
+  (!q || o.shipName.toLowerCase().includes(q) || o.shipPhone.includes(q)));
+
+const totals = list.map((o) => orderTotals(o));
+const totPayable = sum(totals.map((t) => t.payable));
+const totPaid = sum(totals.map((t) => t.paid));
+const totDue = sum(totals.map((t) => t.due));
+const totQty = sum(list.flatMap((o) => o.items.map((i) => i.qty)));
+const onHand = sum([...stockByVariety(moves, orders).values()].map((x) => x.onHand));
+
+// Mỗi dòng sản phẩm một hàng; thông tin đơn chỉ ở dòng đầu.
+type Flat = { o: (typeof list)[number]; t: ReturnType<typeof orderTotals>; it: (typeof list)[number]['items'][number] | null; first: boolean; late: number };
+const flat: Flat[] = [];
+for (const o of list) {
+  const t = orderTotals(o);
+  const late = Math.round((Date.parse(d0) - Date.parse(o.deliveryDate)) / 86400_000);
+  const items = o.items.length ? o.items : [null];
+  items.forEach((it, i) => flat.push({ o, t, it, first: i === 0, late }));
+}
+const orderJson = (f: Flat) => json({
+  id: f.o.id, name: f.o.shipName || 'Khách lẻ', date: f.o.deliveryDate, phone: f.o.shipPhone,
+  total: f.t.payable, paid: f.t.paid, due: f.t.due, status: f.o.status,
+});
+
+const headers = isPre
+  ? ['Ngày đặt', 'Ngày giao', 'Khách hàng', 'Số điện thoại', 'Địa chỉ', 'Loại giống', 'Số lượng', 'Đơn giá', 'Đặt cọc']
+  : ['Ngày giao', 'Khách hàng', 'Số điện thoại', 'Địa chỉ', 'Loại giống', 'Số lượng', 'ĐVT', 'Đơn giá', 'Thành tiền', 'Tổng tiền', 'Đã thanh toán', 'Còn lại', 'Ghi chú'];
+const rowsData: (string | number)[][] = [headers];
+for (const f of flat) {
+  rowsData.push(isPre
+    ? [f.first ? dmy(f.o.orderDate) : '', f.first ? dmy(f.o.deliveryDate) : '', f.first ? f.o.shipName || 'Khách lẻ' : '', f.first ? f.o.shipPhone : '', f.first ? f.o.shipAddress : '', f.it ? vname.get(f.it.varietyId) ?? '' : '', f.it?.qty ?? '', f.it ? vnd(f.it.price) : '', f.first ? vnd(f.t.paid) : '']
+    : [f.first ? dmy(f.o.deliveryDate) : '', f.first ? f.o.shipName || 'Khách lẻ' : '', f.first ? f.o.shipPhone : '', f.first ? f.o.shipAddress : '', f.it ? vname.get(f.it.varietyId) ?? '' : '', f.it?.qty ?? '', f.it?.unit ?? '', f.it ? vnd(f.it.price) : '', f.it ? vnd(Math.round(f.it.qty * f.it.price)) : '', f.first ? vnd(f.t.payable) : '', f.first ? vnd(f.t.paid) : '', f.first ? vnd(f.t.due) : '', f.first ? f.o.note : '']);
+}
+---
+<Layout title="Tra cứu" fit>
+  <div class="flex flex-col gap-2 desk:h-full desk:min-h-0">
+    {ok && <div class="ok shrink-0">Đã lưu.</div>}
+
+    <div class="flex shrink-0 gap-2">
+      <a href={`/tim-kiem?loai=don-hang&from=${from}&to=${to}${q ? `&q=${encodeURIComponent(q)}` : ''}`}
+         class:list={['btn min-h-14 flex-1 text-xl btn-green', !isPre && 'border-2 border-black']}>Đơn hàng</a>
+      <a href={`/tim-kiem?loai=dat-truoc&from=${from}&to=${to}${q ? `&q=${encodeURIComponent(q)}` : ''}`}
+         class:list={['btn min-h-14 flex-1 text-xl btn-cyan', isPre && 'border-2 border-black']}>Đặt trước</a>
+    </div>
+
+    <form method="get" class="card shrink-0 grid gap-2 md:grid-cols-[9rem_9rem_1fr_auto_auto] md:items-end">
+      <input type="hidden" name="loai" value={loai} />
+      <div><span class="block text-base font-bold">Từ ngày</span><DateInput name="from" value={from} /></div>
+      <div><span class="block text-base font-bold">Đến ngày</span><DateInput name="to" value={to} /></div>
+      <div><span class="block text-base font-bold">Khách hàng</span>
+        <input class="input" name="q" value={q} list="customer-list" placeholder="Tất cả khách hàng" autocomplete="off" />
+      </div>
+      <button class="btn btn-blue">Tìm kiếm</button>
+      <button type="button" id="export" class="btn btn-green">Xuất Excel</button>
+    </form>
+
+    <div class="card shrink-0 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      {isPre ? (
+        <>
+          <div><div class="text-base font-bold">Tổng cọc nhận</div><input class="input" readonly value={vnd(totPaid)} /></div>
+          <div><div class="text-base font-bold">Tồn kho cây (Thiên)</div><input class="input" readonly value={String(onHand)} /></div>
+          <div><div class="text-base font-bold">Tổng đặt trước</div><input class="input" readonly value={String(totQty)} /></div>
+          <div><div class="text-base font-bold">Còn lại sau khi đặt trước</div><input class:list={['input', onHand - totQty < 0 && 'text-red']} readonly value={String(onHand - totQty)} /></div>
+        </>
+      ) : (
+        <>
+          <div><div class="text-base font-bold">Tổng tiền</div><input class="input" readonly value={vnd(totPayable)} /></div>
+          <div><div class="text-base font-bold">Đã thanh toán</div><input class="input" readonly value={vnd(totPaid)} /></div>
+          <div><div class="text-base font-bold">Còn lại</div><input class:list={['input', totDue > 0 && 'text-red']} readonly value={vnd(totDue)} /></div>
+          <div><div class="text-base font-bold">Số lượng cây đã đặt (Thiên)</div><input class="input" readonly value={String(totQty)} /></div>
+        </>
+      )}
+    </div>
+
+    <div class="border border-xl-line bg-white overflow-auto desk:min-h-0 desk:flex-1">
+      <table class="tbl" id="tbl">
+        <thead><tr>
+          {isPre ? (
+            <><th>Ngày đặt</th><th>Ngày giao</th><th>Khách hàng</th><th>Số điện thoại</th><th>Địa chỉ</th>
+              <th>Loại giống</th><th class="text-right">Số lượng</th><th class="text-right">Đơn giá</th><th class="text-right">Đặt cọc</th></>
+          ) : (
+            <><th>Ngày giao</th><th>Khách hàng</th><th>Số điện thoại</th><th>Địa chỉ</th>
+              <th>Loại giống</th><th class="text-right">Số lượng</th><th>ĐVT</th><th class="text-right">Đơn giá</th>
+              <th class="text-right">Thành tiền</th><th class="text-right">Tổng tiền</th><th class="text-right">Đã thanh toán</th>
+              <th class="text-right">Còn lại</th><th>Ghi chú</th></>
+          )}
+        </tr></thead>
+        <tbody>
+          {flat.map((f) => (
+            <tr class="clickable" data-order={orderJson(f)}>
+              {isPre ? (
+                <>
+                  <td>{f.first ? dmy(f.o.orderDate) : ''}</td>
+                  <td class={f.first && f.late > 0 ? 'font-bold text-red' : ''}>
+                    {f.first ? f.late > 0 ? `${dmy(f.o.deliveryDate)} — Trễ ${f.late} ngày` : dmy(f.o.deliveryDate) : ''}
+                  </td>
+                  <td>{f.first ? f.o.shipName || 'Khách lẻ' : ''}</td>
+                  <td>{f.first ? f.o.shipPhone : ''}</td>
+                  <td>{f.first ? f.o.shipAddress : ''}</td>
+                  <td>{f.it ? vname.get(f.it.varietyId) ?? '' : ''}</td>
+                  <td class="text-right">{f.it?.qty ?? ''}</td>
+                  <td class="text-right tabular-nums">{f.it ? vnd(f.it.price) : ''}</td>
+                  <td class="text-right tabular-nums">{f.first ? vnd(f.t.paid) : ''}</td>
+                </>
+              ) : (
+                <>
+                  <td>{f.first ? dmy(f.o.deliveryDate) : ''}</td>
+                  <td>{f.first ? f.o.shipName || 'Khách lẻ' : ''}</td>
+                  <td>{f.first ? f.o.shipPhone : ''}</td>
+                  <td>{f.first ? f.o.shipAddress : ''}</td>
+                  <td>{f.it ? vname.get(f.it.varietyId) ?? '' : ''}</td>
+                  <td class="text-right">{f.it?.qty ?? ''}</td>
+                  <td>{f.it?.unit ?? ''}</td>
+                  <td class="text-right tabular-nums">{f.it ? vnd(f.it.price) : ''}</td>
+                  <td class="text-right tabular-nums">{f.it ? vnd(Math.round(f.it.qty * f.it.price)) : ''}</td>
+                  <td class="text-right font-bold tabular-nums">{f.first ? vnd(f.t.payable) : ''}</td>
+                  <td class="text-right tabular-nums">{f.first ? vnd(f.t.paid) : ''}</td>
+                  <td class:list={['text-right tabular-nums', f.first && f.t.due > 0 && 'text-red']}>{f.first ? vnd(f.t.due) : ''}</td>
+                  <td>{f.first ? f.o.note : ''}</td>
+                </>
+              )}
+            </tr>
+          ))}
+          {flat.length === 0 && <tr><td colspan={isPre ? 9 : 13} class="text-label2">Không có đơn.</td></tr>}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <dialog id="xu-ly" data-pre={isPre ? '1' : '0'} class="w-[min(94vw,42rem)] border border-xl-line bg-white p-3">
+    <div class="card bg-xl-peach text-lg font-bold">
+      <div>Khách hàng: <span id="x-name"></span></div>
+      <div>Ngày giao: <span id="x-date"></span></div>
+      <div>Số điện thoại: <span id="x-phone"></span></div>
+      <div>Tổng cộng đơn: <span id="x-total"></span></div>
+      <div>Đã thanh toán: <span id="x-paid"></span></div>
+      <div>Còn lại: <span id="x-due"></span></div>
+    </div>
+    <div class="mt-3 grid grid-cols-2 gap-2">
+      <a id="x-print" class="btn btn-yellow" href="#">In hóa đơn (PDF)</a>
+      <a id="x-edit" class="btn btn-green" href="#">Sửa hóa đơn</a>
+      <button type="button" id="x-pay-open" class="btn btn-cyan">Trả nợ / Tất toán</button>
+      <button type="button" id="x-deliver" class="btn btn-cyan">Giao hàng</button>
+      <form id="x-cancel" method="post" onsubmit="return confirm('Hủy đơn này?')">
+        <input type="hidden" name="_action" value="cancel" />
+        <input type="hidden" name="back" value={back} />
+        <button class="btn btn-pink w-full">Hủy hóa đơn</button>
+      </form>
+    </div>
+    <div id="x-pay" hidden class="mt-3 border-t-2 border-dashed border-xl-line pt-3">
+      <form id="x-pay-form" method="post" class="grid gap-2 sm:grid-cols-[1fr_11rem_11rem_auto] sm:items-end">
+        <input type="hidden" name="_action" value="pay" />
+        <input type="hidden" name="back" value={back} />
+        <label><span class="block text-base font-bold">Số tiền</span><input class="input money" name="amount" id="x-amount" inputmode="numeric" /></label>
+        <div><span class="block text-base font-bold">Ngày</span><DateInput name="date" /></div>
+        <label><span class="block text-base font-bold">Hình thức</span>
+          <select class="input" name="method" id="x-method"><option value="cash">Tiền mặt</option><option value="transfer">Chuyển khoản</option></select>
+        </label>
+        <button class="btn btn-cyan">Lưu</button>
+      </form>
+    </div>
+    <form id="x-deliver-form" method="post" hidden>
+      <input type="hidden" name="_action" value="deliver" />
+      <input type="hidden" name="back" value={back} />
+    </form>
+    <div class="mt-3 flex justify-end">
+      <button type="button" id="x-close" class="btn btn-yellow px-6">Đóng</button>
+    </div>
+  </dialog>
+
+  <datalist id="customer-list">
+    {customers.map((c) => <option value={c.name}>{c.phone}</option>)}
+  </datalist>
+
+  <script type="application/json" id="rows-data" set:html={json(rowsData)} />
+  <script is:inline src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script>
+    const $ = (sel: string) => document.querySelector(sel) as HTMLElement;
+    const dlg = document.querySelector('#xu-ly') as HTMLDialogElement;
+    const isPre = dlg.dataset.pre === '1';
+    const fmt = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    const dmy = (iso: string) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
+    type Order = { id: number; name: string; date: string; phone: string; total: number; paid: number; due: number };
+
+    function openDialog(o: Order) {
+      $('#x-name').textContent = o.name;
+      $('#x-date').textContent = dmy(o.date);
+      $('#x-phone').textContent = o.phone;
+      $('#x-total').textContent = fmt(o.total);
+      $('#x-paid').textContent = fmt(o.paid);
+      $('#x-due').textContent = fmt(o.due);
+      ($('#x-print') as HTMLAnchorElement).href = `/hoa-don/${o.id}/in`;
+      ($('#x-edit') as HTMLAnchorElement).href = `/hoa-don/${o.id}`;
+      ($('#x-cancel') as HTMLFormElement).action = `/hoa-don/${o.id}`;
+      ($('#x-pay-form') as HTMLFormElement).action = `/hoa-don/${o.id}`;
+      ($('#x-deliver-form') as HTMLFormElement).action = `/hoa-don/${o.id}`;
+      const amount = document.querySelector('#x-amount') as HTMLInputElement;
+      amount.value = fmt(o.due > 0 ? o.due : 0);
+      $('#x-pay').hidden = true;
+      dlg.showModal();
+    }
+
+    document.querySelector('#tbl tbody')!.addEventListener('click', (e) => {
+      const tr = (e.target as HTMLElement).closest('tr') as HTMLTableRowElement | null;
+      if (!tr?.dataset.order) return;
+      openDialog(JSON.parse(tr.dataset.order) as Order);
+    });
+
+    $('#x-pay-open').addEventListener('click', () => { $('#x-pay').hidden = false; });
+    $('#x-close').addEventListener('click', () => dlg.close());
+    $('#x-deliver').addEventListener('click', () => ($('#x-deliver-form') as HTMLFormElement).requestSubmit());
+
+    if (isPre) {
+      $('#x-pay-open').hidden = true;
+      $('#x-print').textContent = 'In phiếu';
+      $('#x-edit').textContent = 'Sửa';
+      ($('#x-cancel').querySelector('button') as HTMLElement).textContent = 'Hủy';
+      $('#x-deliver').hidden = false;
+    } else {
+      $('#x-deliver').hidden = true;
+    }
+
+    document.querySelector('#export')!.addEventListener('click', () => {
+      const XLSX = (window as any).XLSX;
+      const rows = JSON.parse($('#rows-data').textContent!) as (string | number)[][];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'TraCuu');
+      const from = document.querySelector('input[name=from]') as HTMLInputElement;
+      const to = document.querySelector('input[name=to]') as HTMLInputElement;
+      XLSX.writeFile(wb, `${isPre ? 'TraCuu_DatTruoc' : 'TraCuu_DonHang'}_${from.value}_${to.value}.xlsx`);
+    });
+  </script>
+</Layout>
