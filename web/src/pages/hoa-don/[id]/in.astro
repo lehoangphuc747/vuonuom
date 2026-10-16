@@ -1,0 +1,81 @@
+---
+import { db } from '../../../lib/db';
+import * as s from '../../../db/schema';
+import { loadOrders, loadSettings } from '../../../lib/queries';
+import { lineTotal, orderTotals } from '../../../lib/calc';
+import { dmy, toInt, vnd } from '../../../lib/format';
+import '../../../styles/global.css';
+
+const d = db();
+const id = toInt(Astro.params.id);
+const o = (await loadOrders(d)).find((x) => x.id === id);
+if (!o) return new Response('Không tìm thấy đơn', { status: 404 });
+const cfg = await loadSettings(d);
+const vname = new Map((await d.select().from(s.varieties)).map((v) => [v.id, v.name]));
+const t = orderTotals(o);
+const qr = cfg.bank_code && cfg.bank_account
+  ? `https://img.vietqr.io/image/${encodeURIComponent(cfg.bank_code)}-${encodeURIComponent(cfg.bank_account)}-compact.png?amount=${Math.max(t.due, 0)}&addInfo=${encodeURIComponent(`Don ${id}`)}&accountName=${encodeURIComponent(cfg.bank_holder ?? '')}`
+  : '';
+---
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Phieu-giao-hang-{id}</title>
+  <style>@page { size: A5; margin: 8mm; }</style>
+</head>
+<body class="bg-stone-100 text-stone-900 print:bg-white">
+  <div class="mx-auto flex max-w-[148mm] gap-2 p-3 print:hidden">
+    <button class="btn btn-primary" onclick="window.print()">In / Lưu PDF</button>
+    <a class="btn" href={`/hoa-don/${id}`}>← Quay lại đơn</a>
+  </div>
+  <article class="mx-auto max-w-[148mm] bg-white p-5 text-[13px] leading-snug shadow print:max-w-none print:p-0 print:shadow-none">
+    <header class="mb-3 text-center">
+      <h1 class="text-xl font-extrabold tracking-wide text-green-800">PHIẾU GIAO HÀNG</h1>
+      <p class="font-semibold">{cfg.farm_name}</p>
+      <p class="text-right text-xs">Số: {id} · Ngày giao: {dmy(o.deliveryDate)}</p>
+    </header>
+    <section class="mb-2 grid grid-cols-[auto_1fr] gap-x-2">
+      <span>Khách hàng:</span><b>{o.shipName || 'Khách lẻ'}</b>
+      <span>Số điện thoại:</span><span>{o.shipPhone}</span>
+      <span>Địa chỉ giao:</span><span>{o.shipAddress}</span>
+      <span>Phương thức:</span><span>{o.deliveryMethod === 'pickup' ? '[ ] Giao tận nơi  [x] Khách đến lấy' : '[x] Giao tận nơi  [ ] Khách đến lấy'}</span>
+      {o.note && <><span>Ghi chú:</span><span>{o.note}</span></>}
+    </section>
+    <table class="mb-2 w-full border-collapse text-[12px]">
+      <thead><tr class="bg-green-800 text-white">
+        <th class="border border-stone-400 p-1">STT</th><th class="border border-stone-400 p-1 text-left">LOẠI GIỐNG</th>
+        <th class="border border-stone-400 p-1">SỐ LƯỢNG</th><th class="border border-stone-400 p-1">ĐVT</th>
+        <th class="border border-stone-400 p-1 text-right">ĐƠN GIÁ</th><th class="border border-stone-400 p-1 text-right">THÀNH TIỀN</th></tr></thead>
+      <tbody>
+        {o.items.map((i, n) => (
+          <tr><td class="border border-stone-300 p-1 text-center">{n + 1}</td><td class="border border-stone-300 p-1">{vname.get(i.varietyId)}</td>
+            <td class="border border-stone-300 p-1 text-center">{i.qty}</td><td class="border border-stone-300 p-1 text-center">{i.unit}</td>
+            <td class="border border-stone-300 p-1 text-right">{vnd(i.price)}</td><td class="border border-stone-300 p-1 text-right">{vnd(lineTotal(i))}</td></tr>
+        ))}
+      </tbody>
+      <tfoot class="font-semibold">
+        <tr><td colspan="5" class="border border-stone-300 p-1 text-right">TỔNG TIỀN HÀNG</td><td class="border border-stone-300 p-1 text-right">{vnd(t.gross)}</td></tr>
+        {o.discount > 0 && <tr><td colspan="5" class="border border-stone-300 p-1 text-right">GIẢM GIÁ</td><td class="border border-stone-300 p-1 text-right">-{vnd(o.discount)}</td></tr>}
+        <tr><td colspan="5" class="border border-stone-300 p-1 text-right">TIỀN CỌC / ĐÃ THANH TOÁN</td><td class="border border-stone-300 p-1 text-right">{vnd(t.paid)}</td></tr>
+        <tr class="text-base"><td colspan="5" class="border border-stone-300 p-1 text-right">CÒN LẠI</td><td class="border border-stone-300 p-1 text-right text-red-700">{vnd(t.due)}</td></tr>
+      </tfoot>
+    </table>
+    <section class="mb-3 grid grid-cols-2 text-center text-xs">
+      <div><b>NGƯỜI GIAO HÀNG</b><br />(Ký, ghi rõ họ tên)<div class="h-14"></div></div>
+      <div><b>KHÁCH HÀNG NHẬN HÀNG</b><br />(Ký, ghi rõ họ tên)<div class="h-14"></div></div>
+    </section>
+    <section class="mb-2 grid grid-cols-[1fr_auto] items-center gap-3 rounded border border-stone-300 p-2 text-xs">
+      <div>
+        <b>THÔNG TIN TÀI KHOẢN NHẬN TIỀN</b><br />
+        Ngân hàng: {cfg.bank_name}<br />Số tài khoản: <b>{cfg.bank_account}</b><br />Chủ tài khoản: {cfg.bank_holder}
+      </div>
+      {qr && <div class="text-center"><img src={qr} alt="QR chuyển khoản" class="h-24 w-24" /><span>Quét QR để chuyển khoản</span></div>}
+    </section>
+    <footer class="text-center text-xs">
+      <p>📞 {cfg.farm_phone} | 📍 {cfg.farm_address} | 👤 {cfg.farm_name}</p>
+      <p class="italic">{cfg.thank_you}</p>
+    </footer>
+  </article>
+</body>
+</html>
