@@ -15,12 +15,18 @@ const KEYS: [string, string][] = [
 let error = '';
 if (Astro.request.method === 'POST') {
   const f = await Astro.request.formData();
-  const a = String(f.get('_action'));
+  const a = String(f.getAll('_action').at(-1)); // nút bấm (vd Xóa) ghi đè _action ẩn
   const name = String(f.get('name') ?? '').trim();
   if (a === 'settings') {
     await d.batch(KEYS.map(([k]) => d.insert(s.settings).values({ key: k, value: String(f.get(k) ?? '').trim() })
       .onConflictDoUpdate({ target: s.settings.key, set: { value: String(f.get(k) ?? '').trim() } })) as any);
     return Astro.redirect('/cai-dat');
+  }
+  if (a === 'delete-variety') {
+    const vid = toInt(f.get('id'));
+    const [{ n }] = await d.select({ n: sql<number>`(SELECT count(*) FROM order_items WHERE variety_id = ${vid}) + (SELECT count(*) FROM stock_moves WHERE variety_id = ${vid})` }).from(s.varieties).limit(1);
+    if (n > 0) error = 'Loại giống này đã có trong đơn hàng hoặc lịch sử kho nên không xóa được (sẽ làm sai số liệu cũ). Hãy bỏ tick "Đang bán" để ẩn nó khỏi form đơn hàng.';
+    else { await d.delete(s.varieties).where(eq(s.varieties.id, vid)); return Astro.redirect('/cai-dat'); }
   }
   if (a === 'add-variety' || a === 'edit-variety') {
     if (!name) error = 'Tên loại giống không được trống.';
@@ -52,7 +58,8 @@ const [cfg, vs] = await Promise.all([loadSettings(d), d.select().from(s.varietie
               <input class="input" name="unit" value={v.unit} />
               <input class="input" name="price" inputmode="numeric" value={vnd(v.defaultPrice)} />
               <label class="text-sm"><input type="checkbox" name="active" checked={v.active} /> Đang bán</label>
-              <button class="btn">Lưu</button>
+              <span class="flex gap-1"><button class="btn">Lưu</button>
+                <button class="btn btn-danger" name="_action" value="delete-variety" formnovalidate onclick="return confirm('Xóa loại giống này?')">Xóa</button></span>
             </form>
           </td></tr>
         ))}

@@ -17,13 +17,17 @@ let orders = (await loadOrders(d)).filter((o) => o.customerId === id);
 
 if (Astro.request.method === 'POST') {
   const f = await Astro.request.formData();
-  const a = String(f.get('_action'));
+  const a = String(f.getAll('_action').at(-1)); // nút bấm (vd Xóa) ghi đè _action ẩn
   if (a === 'edit') {
     await d.update(s.customers).set({
       name: String(f.get('name') ?? '').trim() || c.name, phone: String(f.get('phone') ?? '').trim(),
       address: String(f.get('address') ?? '').trim(), note: String(f.get('note') ?? '').trim(), updatedAt: sql`(datetime('now'))`,
     }).where(eq(s.customers.id, id));
     return Astro.redirect(`/khach-hang/${id}`);
+  }
+  if (a === 'delete') {
+    if (orders.length) error = `Khách có ${orders.length} đơn hàng nên không xóa được (sẽ làm mất lịch sử công nợ). Có thể sửa tên/SĐT nếu nhập nhầm.`;
+    else { await d.delete(s.customers).where(eq(s.customers.id, id)); return Astro.redirect('/khach-hang'); }
   }
   if (a === 'collect') {
     const amount = toInt(f.get('amount'));
@@ -60,7 +64,8 @@ const debt = customerDebt(orders, id);
     <label><span class="label">SĐT</span><input class="input" name="phone" value={c.phone} /></label>
     <label class="sm:col-span-2"><span class="label">Địa chỉ</span><input class="input" name="address" value={c.address} /></label>
     <label class="sm:col-span-2"><span class="label">Ghi chú</span><input class="input" name="note" value={c.note} /></label>
-    <div><button class="btn">Lưu thông tin khách</button></div>
+    <div class="flex gap-2 sm:col-span-2"><button class="btn">Lưu thông tin khách</button>
+      <button class="btn btn-danger" name="_action" value="delete" formnovalidate onclick="return confirm('Xóa khách hàng này?')">Xóa khách</button></div>
   </form>
   <section class="card overflow-x-auto">
     <h2 class="mb-2 font-semibold">Lịch sử đơn</h2>
