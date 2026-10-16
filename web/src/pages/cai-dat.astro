@@ -1,0 +1,77 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { db } from '../lib/db';
+import * as s from '../db/schema';
+import { asc, eq, sql } from 'drizzle-orm';
+import { loadSettings } from '../lib/queries';
+import { toInt, vnd } from '../lib/format';
+
+const d = db();
+const KEYS: [string, string][] = [
+  ['farm_name', 'Tên farm (in trên phiếu)'], ['farm_phone', 'Số điện thoại'], ['farm_address', 'Địa chỉ'],
+  ['bank_name', 'Ngân hàng'], ['bank_code', 'Mã ngân hàng VietQR (vd VCB)'], ['bank_account', 'Số tài khoản'],
+  ['bank_holder', 'Chủ tài khoản'], ['thank_you', 'Lời cảm ơn cuối phiếu'],
+];
+let error = '';
+if (Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  const a = String(f.get('_action'));
+  const name = String(f.get('name') ?? '').trim();
+  if (a === 'settings') {
+    await d.batch(KEYS.map(([k]) => d.insert(s.settings).values({ key: k, value: String(f.get(k) ?? '').trim() })
+      .onConflictDoUpdate({ target: s.settings.key, set: { value: String(f.get(k) ?? '').trim() } })) as any);
+    return Astro.redirect('/cai-dat');
+  }
+  if (a === 'add-variety' || a === 'edit-variety') {
+    if (!name) error = 'Tên loại giống không được trống.';
+    else {
+      const v = { name, unit: String(f.get('unit') ?? '').trim() || 'Thiên', defaultPrice: toInt(f.get('price')),
+        active: f.get('active') !== null || a === 'add-variety' };
+      try {
+        if (a === 'add-variety') await d.insert(s.varieties).values(v);
+        else await d.update(s.varieties).set({ ...v, updatedAt: sql`(datetime('now'))` }).where(eq(s.varieties.id, toInt(f.get('id'))));
+        return Astro.redirect('/cai-dat');
+      } catch { error = `Loại giống "${name}" đã tồn tại.`; }
+    }
+  }
+}
+const [cfg, vs] = await Promise.all([loadSettings(d), d.select().from(s.varieties).orderBy(asc(s.varieties.name))]);
+---
+<Layout title="Cài đặt">
+  {error && <p class="err mb-4">{error}</p>}
+  <section class="card mb-6">
+    <h2 class="mb-3 font-semibold">Loại giống</h2>
+    <table class="tbl mb-3">
+      <thead><tr><th>Tên</th><th>ĐVT</th><th>Giá mặc định</th><th>Đang bán</th><th></th></tr></thead>
+      <tbody>
+        {vs.map((v) => (
+          <tr><td colspan="5">
+            <form method="post" class="grid grid-cols-2 items-center gap-2 sm:grid-cols-[2fr_1fr_1fr_auto_auto]">
+              <input type="hidden" name="_action" value="edit-variety" /><input type="hidden" name="id" value={v.id} />
+              <input class="input" name="name" value={v.name} required />
+              <input class="input" name="unit" value={v.unit} />
+              <input class="input" name="price" inputmode="numeric" value={vnd(v.defaultPrice)} />
+              <label class="text-sm"><input type="checkbox" name="active" checked={v.active} /> Đang bán</label>
+              <button class="btn">Lưu</button>
+            </form>
+          </td></tr>
+        ))}
+      </tbody>
+    </table>
+    <form method="post" class="grid grid-cols-2 gap-2 sm:grid-cols-[2fr_1fr_1fr_auto]">
+      <input type="hidden" name="_action" value="add-variety" />
+      <input class="input" name="name" placeholder="Tên loại giống mới" required />
+      <input class="input" name="unit" placeholder="ĐVT (Thiên)" />
+      <input class="input" name="price" inputmode="numeric" placeholder="Giá mặc định" />
+      <button class="btn btn-primary">Thêm</button>
+    </form>
+  </section>
+  <section class="card">
+    <h2 class="mb-3 font-semibold">Thông tin in phiếu giao hàng</h2>
+    <form method="post" class="grid gap-3 sm:grid-cols-2">
+      <input type="hidden" name="_action" value="settings" />
+      {KEYS.map(([k, l]) => <label><span class="label">{l}</span><input class="input" name={k} value={cfg[k] ?? ''} /></label>)}
+      <div class="sm:col-span-2"><button class="btn btn-primary">Lưu thông tin</button></div>
+    </form>
+  </section>
+</Layout>

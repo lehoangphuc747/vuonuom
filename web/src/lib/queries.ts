@@ -1,0 +1,57 @@
+import { asc, desc } from 'drizzle-orm';
+import * as s from '../db/schema';
+import type { DB } from './db';
+import { customerDebt, lastDiscountPct } from './calc';
+
+export type OrderFull = typeof s.orders.$inferSelect & {
+  items: (typeof s.orderItems.$inferSelect)[];
+  payments: (typeof s.payments.$inferSelect)[];
+};
+export type ExpenseFull = typeof s.expenses.$inferSelect & { payments: (typeof s.expensePayments.$inferSelect)[] };
+export type CustomerOption = { id: number; name: string; phone: string; address: string; debt: number; lastDiscountPct: number };
+
+function groupBy<T, K>(xs: T[], key: (x: T) => K) {
+  const m = new Map<K, T[]>();
+  for (const x of xs) {
+    const k = key(x);
+    const arr = m.get(k);
+    if (arr) arr.push(x); else m.set(k, [x]);
+  }
+  return m;
+}
+
+// ponytail: tải toàn bộ đơn rồi lọc trong JS — 1 người dùng, vài nghìn dòng là ổn.
+// Khi > ~20k đơn thì chuyển sang lọc bằng SQL theo kỳ/khách.
+export async function loadOrders(d: DB): Promise<OrderFull[]> {
+  const [rows, items, pays] = await Promise.all([
+    d.select().from(s.orders).orderBy(desc(s.orders.deliveryDate), desc(s.orders.id)),
+    d.select().from(s.orderItems).orderBy(asc(s.orderItems.id)),
+    d.select().from(s.payments).orderBy(asc(s.payments.date), asc(s.payments.id)),
+  ]);
+  const ib = groupBy(items, (i) => i.orderId);
+  const pb = groupBy(pays, (p) => p.orderId);
+  return rows.map((o) => ({ ...o, items: ib.get(o.id) ?? [], payments: pb.get(o.id) ?? [] }));
+}
+
+export async function loadExpenses(d: DB): Promise<ExpenseFull[]> {
+  const [rows, pays] = await Promise.all([
+    d.select().from(s.expenses).orderBy(desc(s.expenses.date), desc(s.expenses.id)),
+    d.select().from(s.expensePayments).orderBy(asc(s.expensePayments.date)),
+  ]);
+  const pb = groupBy(pays, (p) => p.expenseId);
+  return rows.map((e) => ({ ...e, payments: pb.get(e.id) ?? [] }));
+}
+
+export async function loadSettings(d: DB) {
+  const rows = await d.select().from(s.settings);
+  return Object.fromEntries(rows.map((r) => [r.key, r.value])) as Record<string, string>;
+}
+
+export async function customerOptions(d: DB, orders: OrderFull[]): Promise<CustomerOption[]> {
+  const cs = await d.select().from(s.customers).orderBy(asc(s.customers.name));
+  return cs.map((c) => ({
+    id: c.id, name: c.name, phone: c.phone, address: c.address,
+    debt: customerDebt(orders, c.id),
+    lastDiscountPct: lastDiscountPct(orders, c.id),
+  }));
+}

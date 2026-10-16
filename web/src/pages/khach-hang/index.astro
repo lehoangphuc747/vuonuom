@@ -1,0 +1,56 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import Money from '../../components/Money.astro';
+import { db } from '../../lib/db';
+import * as s from '../../db/schema';
+import { loadOrders, customerOptions } from '../../lib/queries';
+
+const d = db();
+let error = '';
+if (Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  const name = String(f.get('name') ?? '').trim();
+  if (!name) error = 'Tên khách không được trống.';
+  else {
+    const [c] = await d.insert(s.customers).values({
+      name, phone: String(f.get('phone') ?? '').trim(), address: String(f.get('address') ?? '').trim(),
+    }).returning({ id: s.customers.id });
+    return Astro.redirect(`/khach-hang/${c.id}`);
+  }
+}
+const q = (Astro.url.searchParams.get('q') ?? '').trim().toLowerCase();
+const onlyDebt = Astro.url.searchParams.has('no');
+const orders = await loadOrders(d);
+let list = await customerOptions(d, orders);
+if (q) list = list.filter((c) => c.name.toLowerCase().includes(q) || c.phone.includes(q));
+if (onlyDebt) list = list.filter((c) => c.debt > 0);
+list.sort((a, b) => b.debt - a.debt || a.name.localeCompare(b.name, 'vi'));
+const total = list.reduce((a, c) => a + c.debt, 0);
+---
+<Layout title="Khách hàng">
+  {error && <p class="err mb-4">{error}</p>}
+  <form class="mb-4 flex flex-wrap gap-2">
+    <input class="input max-w-xs" name="q" value={q} placeholder="Tìm tên hoặc SĐT" />
+    <label class="flex items-center gap-1 text-sm"><input type="checkbox" name="no" checked={onlyDebt} /> Chỉ khách còn nợ</label>
+    <button class="btn">Lọc</button>
+  </form>
+  <div class="card mb-4 overflow-x-auto">
+    <p class="mb-2 text-sm">Tổng khách còn nợ: <Money value={total} class="font-bold" /></p>
+    <table class="tbl">
+      <thead><tr><th>Tên</th><th>SĐT</th><th>Địa chỉ</th><th class="text-right">Còn nợ</th></tr></thead>
+      <tbody>
+        {list.map((c) => (
+          <tr><td><a class="text-green-800 underline" href={`/khach-hang/${c.id}`}>{c.name}</a></td>
+            <td>{c.phone}</td><td>{c.address}</td><td class="text-right"><Money value={c.debt} /></td></tr>
+        ))}
+        {list.length === 0 && <tr><td colspan="4" class="text-stone-500">Chưa có khách.</td></tr>}
+      </tbody>
+    </table>
+  </div>
+  <form method="post" class="card grid gap-2 sm:grid-cols-[1fr_1fr_2fr_auto]">
+    <input class="input" name="name" placeholder="Tên khách mới" required />
+    <input class="input" name="phone" placeholder="SĐT" inputmode="tel" />
+    <input class="input" name="address" placeholder="Địa chỉ" />
+    <button class="btn btn-primary">Thêm khách</button>
+  </form>
+</Layout>
