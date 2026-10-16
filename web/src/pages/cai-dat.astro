@@ -74,4 +74,36 @@ const [cfg, vs] = await Promise.all([loadSettings(d), d.select().from(s.varietie
       <div class="sm:col-span-2"><button class="btn btn-primary">Lưu thông tin</button></div>
     </form>
   </section>
+  <section class="card mt-6">
+    <h2 class="mb-1 font-semibold">Sao lưu dữ liệu (Excel)</h2>
+    <p class="mb-3 text-sm text-label2">Xuất toàn bộ dữ liệu ra 1 file Excel, mỗi bảng 1 sheet. Nhập lại sẽ <b>thay thế toàn bộ</b> dữ liệu hiện có bằng nội dung file.</p>
+    <div class="flex flex-wrap gap-2">
+      <button type="button" id="export-xlsx" class="btn btn-primary">Xuất Excel</button>
+      <label class="btn btn-danger cursor-pointer">Nhập từ Excel…<input type="file" id="import-xlsx" accept=".xlsx" class="hidden" /></label>
+    </div>
+    <p id="backup-msg" class="mt-2 text-sm" role="status"></p>
+  </section>
+  <script is:inline src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script is:inline>
+    const msg = (t, err) => { const m = document.getElementById('backup-msg'); m.textContent = t; m.className = 'mt-2 text-sm ' + (err ? 'text-red' : 'text-green'); };
+    document.getElementById('export-xlsx').addEventListener('click', async () => {
+      msg('Đang xuất…');
+      const data = await (await fetch('/api/backup')).json();
+      const wb = XLSX.utils.book_new();
+      for (const [t, rows] of Object.entries(data)) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), t);
+      const d = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 16).replace('T', '_').replace(':', 'h');
+      XLSX.writeFile(wb, `VuonUom_SaoLuu_${d}.xlsx`);
+      msg('Đã xuất file.');
+    });
+    document.getElementById('import-xlsx').addEventListener('change', async (e) => {
+      const f = e.target.files[0]; e.target.value = '';
+      if (!f || !confirm(`Nhập "${f.name}" sẽ XÓA toàn bộ dữ liệu hiện tại và thay bằng dữ liệu trong file. Tiếp tục?`)) return;
+      msg('Đang nhập…');
+      const wb = XLSX.read(await f.arrayBuffer());
+      const data = Object.fromEntries(wb.SheetNames.map((n) => [n, XLSX.utils.sheet_to_json(wb.Sheets[n], { raw: true })]));
+      const r = await fetch('/api/backup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+      const j = await r.json();
+      if (r.ok) msg(`Đã nhập ${j.rows} dòng.`); else msg(j.error, true);
+    });
+  </script>
 </Layout>
