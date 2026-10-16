@@ -22,6 +22,6 @@ const orders = await loadOrders(d);
 const customers = await customerOptions(d, orders);
 const varieties = await d.select().from(s.varieties).where(eq(s.varieties.active, true)).orderBy(asc(s.varieties.name));
 ---
-<Layout title="Tạo phiếu giao hàng" fit>
+<Layout title="Đơn hàng mới" fit>
   <OrderForm mode="delivered" input={input} customers={customers} varieties={varieties} errors={errors} submitLabel="Lưu và in" fit />
 </Layout>

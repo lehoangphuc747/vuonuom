@@ -17,7 +17,7 @@ const in7 = new Date(Date.parse(d0) + 7 * 86400_000).toISOString().slice(0, 10);
 const upcoming = orders.filter((o) => o.status === 'preorder' && o.deliveryDate <= in7).sort((a, b) => a.deliveryDate.localeCompare(b.deliveryDate));
 const vname = new Map(varieties.map((v) => [v.id, v.name]));
 const tiles = [
-  { h: '/giao-hang/moi', l: 'Giao hàng', i: 'plus', c: 'bg-accent' },
+  { h: '/giao-hang/moi', l: 'Thêm đơn', i: 'plus', c: 'bg-accent' },
   { h: '/dat-truoc/moi', l: 'Đặt trước', i: 'calendar', c: 'bg-[#5856d6]' },
   { h: '/hoa-don', l: 'Hóa đơn', i: 'receipt', c: 'bg-[#ff2d55]' },
   { h: '/khach-hang', l: 'Khách hàng', i: 'people', c: 'bg-[#32ade6]' },
