@@ -58,8 +58,8 @@ const [cfg, vs] = await Promise.all([loadSettings(d), d.select().from(s.varietie
               <input class="input" name="unit" value={v.unit} />
               <input class="input" name="price" inputmode="numeric" value={vnd(v.defaultPrice)} />
               <label class="text-sm"><input type="checkbox" name="active" checked={v.active} /> Đang bán</label>
-              <span class="flex gap-1"><button class="btn">Lưu</button>
-                <button class="btn btn-danger" name="_action" value="delete-variety" formnovalidate onclick="return confirm('Xóa loại giống này?')">Xóa</button></span>
+              <span class="flex gap-1"><button class="btn btn-cyan">Lưu</button>
+                <button class="btn btn-pink" name="_action" value="delete-variety" formnovalidate onclick="return confirm('Xóa loại giống này?')">Xóa</button></span>
             </form>
           </td></tr>
         ))}
@@ -70,7 +70,7 @@ const [cfg, vs] = await Promise.all([loadSettings(d), d.select().from(s.varietie
       <input class="input" name="name" placeholder="Tên loại giống mới" required />
       <input class="input" name="unit" placeholder="ĐVT (Thiên)" />
       <input class="input" name="price" inputmode="numeric" placeholder="Giá mặc định" />
-      <button class="btn btn-primary">Thêm</button>
+      <button class="btn btn-cyan">Thêm</button>
     </form>
   </section>
   <section class="card">
@@ -78,18 +78,21 @@ const [cfg, vs] = await Promise.all([loadSettings(d), d.select().from(s.varietie
     <form method="post" class="grid gap-3 sm:grid-cols-2">
       <input type="hidden" name="_action" value="settings" />
       {KEYS.map(([k, l]) => <label><span class="label">{l}</span><input class="input" name={k} value={cfg[k] ?? ''} /></label>)}
-      <div class="sm:col-span-2"><button class="btn btn-primary">Lưu thông tin</button></div>
+      <div class="sm:col-span-2"><button class="btn btn-cyan">Lưu thông tin</button></div>
     </form>
   </section>
   <section class="card mt-6">
     <h2 class="mb-1 font-semibold">Sao lưu dữ liệu (Excel)</h2>
     <p class="mb-3 text-sm text-label2">Xuất toàn bộ dữ liệu ra 1 file Excel, mỗi bảng 1 sheet. Nhập lại sẽ <b>thay thế toàn bộ</b> dữ liệu hiện có bằng nội dung file.</p>
     <div class="flex flex-wrap gap-2">
-      <button type="button" id="export-xlsx" class="btn btn-primary">Xuất Excel</button>
-      <label class="btn btn-danger cursor-pointer">Nhập từ Excel…<input type="file" id="import-xlsx" accept=".xlsx" class="hidden" /></label>
+      <button type="button" id="export-xlsx" class="btn btn-green">Xuất Excel</button>
+      <label class="btn btn-peach cursor-pointer">Nhập từ Excel…<input type="file" id="import-xlsx" accept=".xlsx" class="hidden" /></label>
     </div>
     <p id="backup-msg" class="mt-2 text-sm" role="status"></p>
   </section>
+  <div class="mt-4 flex">
+    <a href="/khac" class="btn btn-yellow px-6">Quay lại</a>
+  </div>
   <script is:inline src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script is:inline>
     const msg = (t, err) => { const m = document.getElementById('backup-msg'); m.textContent = t; m.className = 'mt-2 text-sm ' + (err ? 'text-red' : 'text-green'); };
