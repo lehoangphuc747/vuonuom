@@ -1,0 +1,196 @@
+---
+import type { OrderInput } from '../lib/orders';
+import type { CustomerOption } from '../lib/queries';
+import { vnd, today } from '../lib/format';
+import { lunarLabel as lunar } from '../lib/lunar';
+
+interface Props {
+  mode: 'delivered' | 'preorder';
+  input?: OrderInput;
+  customers: CustomerOption[];
+  varieties: { id: number; name: string; unit: string; defaultPrice: number }[];
+  errors?: string[];
+  submitLabel: string;
+  isEdit?: boolean;
+}
+const { mode, input, customers, varieties, errors = [], submitLabel, isEdit = false } = Astro.props;
+const d0 = today();
+const v: OrderInput = input ?? {
+  status: mode, customerId: null, newCustomer: false, shipName: '', shipPhone: '', shipAddress: '',
+  orderDate: d0, deliveryDate: d0, deliveryMethod: 'ship', note: '', discountMode: 'pct', discountValue: '0',
+  discount: 0, deposit: 0, depositMethod: 'cash', items: [],
+};
+const rows = v.items.length ? v.items : [{ varietyId: 0, qty: 0, unit: '', price: 0 }];
+const customerSel = v.newCustomer ? 'new' : v.customerId ? String(v.customerId) : '';
+---
+{errors.length > 0 && <div class="err mb-4"><ul class="list-disc pl-5">{errors.map((e) => <li>{e}</li>)}</ul></div>}
+<form method="post" id="order-form" class="grid gap-4">
+  <input type="hidden" name="_action" value="save" />
+  <section class="card grid gap-3 sm:grid-cols-2">
+    <label class="sm:col-span-2"><span class="label">Khách hàng</span>
+      <select class="input" name="customer_id" id="customer">
+        <option value="" selected={customerSel === ''}>{mode === 'preorder' ? '— Chọn khách —' : 'Khách lẻ'}</option>
+        <option value="new" selected={customerSel === 'new'}>+ Khách mới</option>
+        {customers.map((c) => <option value={c.id} selected={customerSel === String(c.id)}>{c.name}{c.phone ? ` · ${c.phone}` : ''}</option>)}
+      </select>
+    </label>
+    <p id="debt-info" class="text-sm text-amber-800 sm:col-span-2"></p>
+    <label><span class="label">Tên người nhận</span><input class="input" name="ship_name" id="ship_name" value={v.shipName} /></label>
+    <label><span class="label">Số điện thoại</span><input class="input" name="ship_phone" id="ship_phone" inputmode="tel" value={v.shipPhone} /></label>
+    <label class="sm:col-span-2"><span class="label">Địa chỉ giao</span><input class="input" name="ship_address" id="ship_address" value={v.shipAddress} /></label>
+    <label><span class="label">{mode === 'preorder' ? 'Ngày đặt' : 'Ngày lập'}</span><input class="input" type="date" name="order_date" value={v.orderDate} /></label>
+    <label><span class="label">{mode === 'preorder' ? 'Ngày giao dự kiến' : 'Ngày giao'}</span>
+      <input class="input" type="date" name="delivery_date" id="delivery_date" value={v.deliveryDate} />
+      <span id="lunar" class="text-xs text-stone-500">{lunar(v.deliveryDate)}</span>
+    </label>
+    <fieldset class="flex gap-4 text-sm sm:col-span-2">
+      <label><input type="radio" name="delivery_method" value="ship" checked={v.deliveryMethod === 'ship'} /> Giao tận nơi</label>
+      <label><input type="radio" name="delivery_method" value="pickup" checked={v.deliveryMethod === 'pickup'} /> Khách đến lấy</label>
+    </fieldset>
+  </section>
+
+  <section class="card">
+    <h2 class="mb-2 font-semibold">Hàng hóa</h2>
+    <div id="items" class="grid gap-2">
+      {rows.map((it) => (
+        <div class="item-row grid grid-cols-[2fr_1fr_1fr_1.5fr_auto] gap-2">
+          <select class="input variety" name="variety_id">
+            <option value="">— Loại giống —</option>
+            {varieties.map((x) => <option value={x.id} selected={x.id === it.varietyId}>{x.name}</option>)}
+          </select>
+          <input class="input qty" name="qty" inputmode="decimal" placeholder="SL" value={it.qty || ''} />
+          <input class="input unit" name="unit" placeholder="ĐVT" value={it.unit} />
+          <input class="input price money" name="price" inputmode="numeric" placeholder="Đơn giá" value={it.price ? vnd(it.price) : ''} />
+          <button type="button" class="btn btn-danger remove" aria-label="Xóa dòng">✕</button>
+        </div>
+      ))}
+    </div>
+    <button type="button" id="add-row" class="btn mt-2">+ Thêm loại giống</button>
+  </section>
+
+  <section class="card grid gap-3 sm:grid-cols-2">
+    <label><span class="label">Giảm giá</span>
+      <div class="flex gap-2">
+        <input class="input" name="discount_value" id="discount_value" inputmode="decimal" value={v.discountValue} />
+        <select class="input w-24" name="discount_mode" id="discount_mode">
+          <option value="pct" selected={v.discountMode === 'pct'}>%</option>
+          <option value="vnd" selected={v.discountMode === 'vnd'}>đ</option>
+        </select>
+      </div>
+    </label>
+    {!isEdit && (
+      <label><span class="label">{mode === 'preorder' ? 'Tiền cọc' : 'Khách trả ngay'}</span>
+        <div class="flex gap-2">
+          <input class="input money" name="deposit" id="deposit" inputmode="numeric" value={v.deposit ? vnd(v.deposit) : ''} />
+          <select class="input w-36" name="deposit_method">
+            <option value="cash" selected={v.depositMethod === 'cash'}>Tiền mặt</option>
+            <option value="transfer" selected={v.depositMethod === 'transfer'}>Chuyển khoản</option>
+          </select>
+        </div>
+        <button type="button" id="pay-full" class="mt-1 text-sm text-green-800 underline">Trả đủ</button>
+      </label>
+    )}
+    <label class="sm:col-span-2"><span class="label">Ghi chú</span><input class="input" name="note" value={v.note} /></label>
+    <dl class="grid grid-cols-2 gap-1 text-sm sm:col-span-2">
+      <dt>Tổng tiền hàng</dt><dd class="text-right tabular-nums" id="t-gross">0</dd>
+      <dt>Giảm giá</dt><dd class="text-right tabular-nums" id="t-discount">0</dd>
+      <dt class="font-semibold">Phải trả</dt><dd class="text-right font-semibold tabular-nums" id="t-payable">0</dd>
+      {!isEdit && <><dt>Còn lại</dt><dd class="text-right tabular-nums" id="t-due">0</dd></>}
+    </dl>
+  </section>
+
+  <div class="flex gap-2"><button class="btn btn-primary px-6 py-3 text-base">{submitLabel}</button></div>
+</form>
+
+<script type="application/json" id="customers-data" set:html={JSON.stringify(customers)} />
+<script type="application/json" id="varieties-data" set:html={JSON.stringify(varieties)} />
+
+<script>
+  import { lunarLabel } from '../lib/lunar';
+  const $ = <T extends Element = HTMLInputElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
+  const customers = JSON.parse($('#customers-data').textContent!) as { id: number; name: string; phone: string; address: string; debt: number; lastDiscountPct: number }[];
+  const varieties = JSON.parse($('#varieties-data').textContent!) as { id: number; unit: string; defaultPrice: number }[];
+  const fmt = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const int = (s: string) => Number(s.replace(/[^\d-]/g, '')) || 0;
+  const qty = (s: string) => Number(s.replace(',', '.')) || 0;
+  const items = $<HTMLDivElement>('#items');
+
+  function recalc() {
+    let gross = 0;
+    items.querySelectorAll('.item-row').forEach((r) => {
+      gross += Math.round(qty($('.qty', r).value) * int($('.price', r).value));
+    });
+    const mode = $<HTMLSelectElement>('#discount_mode').value;
+    const dv = $('#discount_value').value;
+    const discount = mode === 'pct' ? Math.round((gross * qty(dv)) / 100) : int(dv);
+    const payable = gross - discount;
+    $('#t-gross').textContent = fmt(gross);
+    $('#t-discount').textContent = fmt(discount);
+    $('#t-payable').textContent = fmt(payable);
+    const dep = document.querySelector<HTMLInputElement>('#deposit');
+    const due = document.querySelector('#t-due');
+    if (dep && due) due.textContent = fmt(payable - int(dep.value));
+    return payable;
+  }
+
+  items.addEventListener('change', (e) => {
+    const t = e.target as HTMLSelectElement;
+    if (!t.classList.contains('variety')) return;
+    const row = t.closest('.item-row')!;
+    const v = varieties.find((x) => x.id === Number(t.value));
+    if (v) {
+      if (!$('.unit', row).value) $('.unit', row).value = v.unit;
+      if (!$('.price', row).value) $('.price', row).value = fmt(v.defaultPrice);
+    }
+    recalc();
+  });
+  items.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest('.remove');
+    if (!b) return;
+    if (items.querySelectorAll('.item-row').length > 1) b.closest('.item-row')!.remove();
+    recalc();
+  });
+  $('#add-row').addEventListener('click', () => {
+    const first = items.querySelector('.item-row')!;
+    const row = first.cloneNode(true) as HTMLElement;
+    row.querySelectorAll('input').forEach((i) => (i.value = ''));
+    row.querySelector('select')!.selectedIndex = 0;
+    items.append(row);
+  });
+  document.addEventListener('input', (e) => {
+    const t = e.target as HTMLInputElement;
+    if (t.classList.contains('money')) {
+      const pos = t.value.length - t.selectionStart!;
+      t.value = t.value.trim() === '' ? '' : fmt(int(t.value));
+      t.setSelectionRange(t.value.length - pos, t.value.length - pos);
+    }
+    recalc();
+  });
+  $('#discount_mode').addEventListener('change', recalc);
+  document.querySelector('#pay-full')?.addEventListener('click', () => {
+    $('#deposit').value = fmt(recalc());
+    recalc();
+  });
+
+  const sel = $<HTMLSelectElement>('#customer');
+  function onCustomer(fill: boolean) {
+    const c = customers.find((x) => String(x.id) === sel.value);
+    $('#debt-info').textContent = c && c.debt > 0 ? `Công nợ hiện tại: ${fmt(c.debt)} đ` : '';
+    if (!fill) return;
+    $('#ship_name').value = c?.name ?? '';
+    $('#ship_phone').value = c?.phone ?? '';
+    $('#ship_address').value = c?.address ?? '';
+    if (c && c.lastDiscountPct > 0) {
+      $<HTMLSelectElement>('#discount_mode').value = 'pct';
+      $('#discount_value').value = String(c.lastDiscountPct);
+    }
+    recalc();
+  }
+  sel.addEventListener('change', () => onCustomer(true));
+  onCustomer(false);
+
+  $('#delivery_date').addEventListener('change', (e) => {
+    $('#lunar').textContent = lunarLabel((e.target as HTMLInputElement).value);
+  });
+  recalc();
+</script>

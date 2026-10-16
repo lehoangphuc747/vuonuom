@@ -1,0 +1,27 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import OrderForm from '../../components/OrderForm.astro';
+import { db } from '../../lib/db';
+import * as s from '../../db/schema';
+import { asc, eq } from 'drizzle-orm';
+import { loadOrders, customerOptions } from '../../lib/queries';
+import { parseOrderForm, createOrder, type OrderInput } from '../../lib/orders';
+
+const d = db();
+let errors: string[] = [];
+let input: OrderInput | undefined;
+if (Astro.request.method === 'POST') {
+  const r = parseOrderForm(await Astro.request.formData(), 'delivered', false);
+  ({ errors, input } = r);
+  if (!errors.length) {
+    const id = await createOrder(d, r.input);
+    return Astro.redirect(`/hoa-don/${id}?moi=1`);
+  }
+}
+const orders = await loadOrders(d);
+const customers = await customerOptions(d, orders);
+const varieties = await d.select().from(s.varieties).where(eq(s.varieties.active, true)).orderBy(asc(s.varieties.name));
+---
+<Layout title="Tạo phiếu giao hàng">
+  <OrderForm mode="delivered" input={input} customers={customers} varieties={varieties} errors={errors} submitLabel="Lưu phiếu giao" />
+</Layout>
