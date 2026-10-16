@@ -42,15 +42,15 @@ const sum = (k: 'payable' | 'paid' | 'due') => list.reduce((a, x) => a + x.t[k],
       <tbody>
         {list.map(({ o, t }) => (
           <tr>
-            <td><a class="text-green-800 underline" href={`/hoa-don/${o.id}`}>{o.id}</a></td>
+            <td><a class="text-accent underline" href={`/hoa-don/${o.id}`}>{o.id}</a></td>
             <td>{dmy(o.deliveryDate)}</td>
-            <td>{o.shipName || 'Khách lẻ'}<div class="text-xs text-stone-500">{o.shipPhone}</div></td>
+            <td>{o.shipName || 'Khách lẻ'}<div class="text-xs text-label2">{o.shipPhone}</div></td>
             <td class="text-xs">{o.items.map((i) => `${varieties.get(i.varietyId) ?? '?'} ${i.qty} ${i.unit}`).join(', ')}</td>
             <td class="text-right"><Money value={t.payable} /></td>
             <td class="text-right"><Money value={t.due} /></td>
           </tr>
         ))}
-        {list.length === 0 && <tr><td colspan="6" class="text-stone-500">Không có đơn.</td></tr>}
+        {list.length === 0 && <tr><td colspan="6" class="text-label2">Không có đơn.</td></tr>}
       </tbody>
     </table>
   </div>

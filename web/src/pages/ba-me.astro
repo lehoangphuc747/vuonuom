@@ -37,7 +37,7 @@ const by = (k: keyof typeof KIND) => rows.filter((r) => r.kind === k).reduce((a,
     <div><span class="label">Ba mẹ nợ</span><Money value={by('lend')} /></div>
     <div><span class="label">Khoản thu</span><Money value={by('collect')} /></div>
     <div><span class="label">Đã trả</span><Money value={by('repay')} /></div>
-    <div><span class="label">Còn nợ</span><Money value={familyBalance(rows)} class="text-lg font-bold text-amber-800" /></div>
+    <div><span class="label">Còn nợ</span><Money value={familyBalance(rows)} class="text-lg font-bold text-orange" /></div>
   </section>
   <form method="post" class="card mb-4 grid gap-2 sm:grid-cols-4">
     <label><span class="label">Ngày</span><input class="input" type="date" name="date" value={today()} /></label>
@@ -55,8 +55,8 @@ const by = (k: keyof typeof KIND) => rows.filter((r) => r.kind === k).reduce((a,
     <table class="tbl"><thead><tr><th>Ngày</th><th>Loại</th><th>Danh mục</th><th class="text-right">Số tiền</th><th></th></tr></thead>
       <tbody>{rows.map((r) => (
         <tr><td>{dmy(r.date)}</td><td>{KIND[r.kind]}</td>
-          <td>{r.item}{r.qty != null && <span class="text-xs text-stone-500"> · {r.qty} {r.unit} × {vnd(r.price ?? 0)}</span>}{r.note && <div class="text-xs text-stone-500">{r.note}</div>}</td>
-          <td class:list={['text-right', r.kind === 'repay' && 'text-green-700']}>{r.kind === 'repay' ? '−' : ''}<Money value={r.amount} /></td>
+          <td>{r.item}{r.qty != null && <span class="text-xs text-label2"> · {r.qty} {r.unit} × {vnd(r.price ?? 0)}</span>}{r.note && <div class="text-xs text-label2">{r.note}</div>}</td>
+          <td class:list={['text-right', r.kind === 'repay' && 'text-accent']}>{r.kind === 'repay' ? '−' : ''}<Money value={r.amount} /></td>
           <td><form method="post" onsubmit="return confirm('Xóa dòng này?')"><input type="hidden" name="_action" value="delete" /><input type="hidden" name="id" value={r.id} /><button class="btn btn-danger">Xóa</button></form></td></tr>))}</tbody></table>
   </section>
 </Layout>

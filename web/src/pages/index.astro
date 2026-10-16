@@ -17,7 +17,7 @@ const upcoming = orders.filter((o) => o.status === 'preorder' && o.deliveryDate 
 const vname = new Map(varieties.map((v) => [v.id, v.name]));
 ---
 <Layout title="Trang chủ">
-  <p class="mb-4 text-sm text-stone-600">Hôm nay {dmy(d0)} · {lunarLabel(d0)}</p>
+  <p class="mb-4 text-sm text-label2">Hôm nay {dmy(d0)} · {lunarLabel(d0)}</p>
   <section class="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
     <a href="/giao-hang/moi" class="btn btn-primary py-4 text-base">+ Giao hàng</a>
     <a href="/dat-truoc/moi" class="btn py-4 text-base">+ Đặt trước</a>
@@ -25,7 +25,7 @@ const vname = new Map(varieties.map((v) => [v.id, v.name]));
     <a href="/ton-kho" class="btn py-4 text-base">Nhập kho</a>
   </section>
   <section class="mb-4 grid gap-3 sm:grid-cols-2">
-    <div class="card"><span class="label">Khách còn nợ</span><Money value={customerDebt(orders)} class="text-2xl font-bold text-amber-800" /></div>
+    <div class="card"><span class="label">Khách còn nợ</span><Money value={customerDebt(orders)} class="text-2xl font-bold text-orange" /></div>
     <div class="card"><span class="label">Có thể bán</span>
       <ul class="text-sm">{varieties.filter((v) => v.active).map((v) => <li class="flex justify-between"><span>{v.name}</span><b>{stock.get(v.id)?.available ?? 0} {v.unit}</b></li>)}</ul></div>
   </section>
@@ -33,10 +33,10 @@ const vname = new Map(varieties.map((v) => [v.id, v.name]));
     <h2 class="mb-2 font-semibold">Đặt trước cần giao trong 7 ngày</h2>
     <ul class="grid gap-2">
       {upcoming.map((o) => (
-        <li><a class:list={['block rounded-lg border p-2 hover:border-green-600', o.deliveryDate < d0 ? 'border-red-300 bg-red-50' : 'border-stone-200']} href={`/hoa-don/${o.id}`}>
+        <li><a class:list={['block rounded-lg border p-2 hover:ring-2 hover:ring-accent', o.deliveryDate < d0 ? 'border-red/40 bg-red/10' : 'border-sep']} href={`/hoa-don/${o.id}`}>
           <b>{dmy(o.deliveryDate)}</b> · {o.shipName} · {o.items.map((i) => `${vname.get(i.varietyId)} ${i.qty} ${i.unit}`).join(', ')} · còn <Money value={orderTotals(o).due} /></a></li>
       ))}
-      {upcoming.length === 0 && <li class="text-stone-500">Không có.</li>}
+      {upcoming.length === 0 && <li class="text-label2">Không có.</li>}
     </ul>
   </section>
 </Layout>

@@ -22,22 +22,22 @@ const d0 = today();
     <table class="tbl"><thead><tr><th>Loại giống</th><th class="text-right">Tồn</th><th class="text-right">Đã đặt</th><th class="text-right">Có thể bán</th></tr></thead>
       <tbody>{[...stock].map(([vid, x]) => (
         <tr><td>{vname.get(vid)?.name}</td><td class="text-right">{x.onHand}</td><td class="text-right">{x.reserved}</td>
-          <td class:list={['text-right font-semibold', x.available < 0 && 'text-red-700']}>{x.available}</td></tr>))}</tbody></table>
+          <td class:list={['text-right font-semibold', x.available < 0 && 'text-red']}>{x.available}</td></tr>))}</tbody></table>
   </section>
   <div class="grid gap-3">
     {list.map((o) => {
       const t = orderTotals(o);
       return (
-        <a href={`/hoa-don/${o.id}`} class:list={['card block hover:border-green-600', o.deliveryDate < d0 && 'border-red-300 bg-red-50']}>
+        <a href={`/hoa-don/${o.id}`} class:list={['card block hover:ring-2 hover:ring-accent', o.deliveryDate < d0 && 'border-red/40 bg-red/10']}>
           <div class="flex flex-wrap justify-between gap-2">
             <strong>{o.shipName}</strong>
-            <span>Giao {dmy(o.deliveryDate)} <span class="text-xs text-stone-500">({lunarLabel(o.deliveryDate)})</span></span>
+            <span>Giao {dmy(o.deliveryDate)} <span class="text-xs text-label2">({lunarLabel(o.deliveryDate)})</span></span>
           </div>
-          <div class="text-sm text-stone-600">{o.items.map((i) => `${vname.get(i.varietyId)?.name} ${i.qty} ${i.unit}`).join(', ')}</div>
+          <div class="text-sm text-label2">{o.items.map((i) => `${vname.get(i.varietyId)?.name} ${i.qty} ${i.unit}`).join(', ')}</div>
           <div class="text-sm">Phải trả <Money value={t.payable} /> · Đã cọc <Money value={t.paid} /></div>
         </a>
       );
     })}
-    {list.length === 0 && <p class="card text-stone-500">Không có đơn đặt trước.</p>}
+    {list.length === 0 && <p class="card text-label2">Không có đơn đặt trước.</p>}
   </div>
 </Layout>

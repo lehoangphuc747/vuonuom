@@ -24,14 +24,14 @@ const qr = cfg.bank_code && cfg.bank_account
   <title>Phieu-giao-hang-{id}</title>
   <style>@page { size: A5; margin: 8mm; }</style>
 </head>
-<body class="bg-stone-100 text-stone-900 print:bg-white">
+<body class="bg-fill text-label print:bg-white">
   <div class="mx-auto flex max-w-[148mm] gap-2 p-3 print:hidden">
     <button class="btn btn-primary" onclick="window.print()">In / Lưu PDF</button>
     <a class="btn" href={`/hoa-don/${id}`}>← Quay lại đơn</a>
   </div>
   <article class="mx-auto max-w-[148mm] bg-white p-5 text-[13px] leading-snug shadow print:max-w-none print:p-0 print:shadow-none">
     <header class="mb-3 text-center">
-      <h1 class="text-xl font-extrabold tracking-wide text-green-800">PHIẾU GIAO HÀNG</h1>
+      <h1 class="text-xl font-extrabold tracking-wide text-accent">PHIẾU GIAO HÀNG</h1>
       <p class="font-semibold">{cfg.farm_name}</p>
       <p class="text-right text-xs">Số: {id} · Ngày giao: {dmy(o.deliveryDate)}</p>
     </header>
@@ -43,29 +43,29 @@ const qr = cfg.bank_code && cfg.bank_account
       {o.note && <><span>Ghi chú:</span><span>{o.note}</span></>}
     </section>
     <table class="mb-2 w-full border-collapse text-[12px]">
-      <thead><tr class="bg-green-800 text-white">
-        <th class="border border-stone-400 p-1">STT</th><th class="border border-stone-400 p-1 text-left">LOẠI GIỐNG</th>
-        <th class="border border-stone-400 p-1">SỐ LƯỢNG</th><th class="border border-stone-400 p-1">ĐVT</th>
-        <th class="border border-stone-400 p-1 text-right">ĐƠN GIÁ</th><th class="border border-stone-400 p-1 text-right">THÀNH TIỀN</th></tr></thead>
+      <thead><tr class="bg-accent text-white">
+        <th class="border border-sep p-1">STT</th><th class="border border-sep p-1 text-left">LOẠI GIỐNG</th>
+        <th class="border border-sep p-1">SỐ LƯỢNG</th><th class="border border-sep p-1">ĐVT</th>
+        <th class="border border-sep p-1 text-right">ĐƠN GIÁ</th><th class="border border-sep p-1 text-right">THÀNH TIỀN</th></tr></thead>
       <tbody>
         {o.items.map((i, n) => (
-          <tr><td class="border border-stone-300 p-1 text-center">{n + 1}</td><td class="border border-stone-300 p-1">{vname.get(i.varietyId)}</td>
-            <td class="border border-stone-300 p-1 text-center">{i.qty}</td><td class="border border-stone-300 p-1 text-center">{i.unit}</td>
-            <td class="border border-stone-300 p-1 text-right">{vnd(i.price)}</td><td class="border border-stone-300 p-1 text-right">{vnd(lineTotal(i))}</td></tr>
+          <tr><td class="border border-sep p-1 text-center">{n + 1}</td><td class="border border-sep p-1">{vname.get(i.varietyId)}</td>
+            <td class="border border-sep p-1 text-center">{i.qty}</td><td class="border border-sep p-1 text-center">{i.unit}</td>
+            <td class="border border-sep p-1 text-right">{vnd(i.price)}</td><td class="border border-sep p-1 text-right">{vnd(lineTotal(i))}</td></tr>
         ))}
       </tbody>
       <tfoot class="font-semibold">
-        <tr><td colspan="5" class="border border-stone-300 p-1 text-right">TỔNG TIỀN HÀNG</td><td class="border border-stone-300 p-1 text-right">{vnd(t.gross)}</td></tr>
-        {o.discount > 0 && <tr><td colspan="5" class="border border-stone-300 p-1 text-right">GIẢM GIÁ</td><td class="border border-stone-300 p-1 text-right">-{vnd(o.discount)}</td></tr>}
-        <tr><td colspan="5" class="border border-stone-300 p-1 text-right">TIỀN CỌC / ĐÃ THANH TOÁN</td><td class="border border-stone-300 p-1 text-right">{vnd(t.paid)}</td></tr>
-        <tr class="text-base"><td colspan="5" class="border border-stone-300 p-1 text-right">CÒN LẠI</td><td class="border border-stone-300 p-1 text-right text-red-700">{vnd(t.due)}</td></tr>
+        <tr><td colspan="5" class="border border-sep p-1 text-right">TỔNG TIỀN HÀNG</td><td class="border border-sep p-1 text-right">{vnd(t.gross)}</td></tr>
+        {o.discount > 0 && <tr><td colspan="5" class="border border-sep p-1 text-right">GIẢM GIÁ</td><td class="border border-sep p-1 text-right">-{vnd(o.discount)}</td></tr>}
+        <tr><td colspan="5" class="border border-sep p-1 text-right">TIỀN CỌC / ĐÃ THANH TOÁN</td><td class="border border-sep p-1 text-right">{vnd(t.paid)}</td></tr>
+        <tr class="text-base"><td colspan="5" class="border border-sep p-1 text-right">CÒN LẠI</td><td class="border border-sep p-1 text-right text-red">{vnd(t.due)}</td></tr>
       </tfoot>
     </table>
     <section class="mb-3 grid grid-cols-2 text-center text-xs">
       <div><b>NGƯỜI GIAO HÀNG</b><br />(Ký, ghi rõ họ tên)<div class="h-14"></div></div>
       <div><b>KHÁCH HÀNG NHẬN HÀNG</b><br />(Ký, ghi rõ họ tên)<div class="h-14"></div></div>
     </section>
-    <section class="mb-2 grid grid-cols-[1fr_auto] items-center gap-3 rounded border border-stone-300 p-2 text-xs">
+    <section class="mb-2 grid grid-cols-[1fr_auto] items-center gap-3 rounded border border-sep p-2 text-xs">
       <div>
         <b>THÔNG TIN TÀI KHOẢN NHẬN TIỀN</b><br />
         Ngân hàng: {cfg.bank_name}<br />Số tài khoản: <b>{cfg.bank_account}</b><br />Chủ tài khoản: {cfg.bank_holder}

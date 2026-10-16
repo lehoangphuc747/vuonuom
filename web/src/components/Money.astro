@@ -3,4 +3,4 @@ import { vnd } from '../lib/format';
 interface Props { value: number; class?: string }
 const { value, class: cls } = Astro.props;
 ---
-<span class:list={['tabular-nums', value < 0 && 'text-red-700', cls]}>{vnd(value)} đ</span>
+<span class:list={['tabular-nums', value < 0 && 'text-red', cls]}>{vnd(value)} đ</span>

@@ -30,14 +30,14 @@ const chartData = { months, cats: Object.keys(CAT).map((k) => CAT[k as keyof typ
     <button class="btn btn-primary">Xem</button>
     {quick.map(([l, f, t]) => <a class="btn" href={`/bao-cao?from=${f}&to=${t}`}>{l}</a>)}
   </form>
-  <p class="mb-2 text-sm text-stone-600">Kỳ {dmy(from)} – {dmy(to)}</p>
+  <p class="mb-2 text-sm text-label2">Kỳ {dmy(from)} – {dmy(to)}</p>
   <section class="mb-4 grid gap-3 sm:grid-cols-3">
     <div class="card"><span class="label">Doanh số (hàng đã giao)</span><Money value={r.sales} class="text-xl font-bold" /></div>
     <div class="card"><span class="label">Thực thu (tiền đã nhận)</span><Money value={r.cashIn} class="text-xl font-bold" /></div>
     <div class="card"><span class="label">Chi phí</span><Money value={r.expenseTotal} class="text-xl font-bold" /></div>
-    <div class="card"><span class="label">Lợi nhuận (doanh số − chi phí)</span><Money value={r.profit} class="text-xl font-bold text-green-800" /></div>
-    <div class="card"><span class="label">Khách còn nợ (hiện tại)</span><Money value={r.customerDebt} class="text-xl font-bold text-amber-800" /></div>
-    <div class="card"><span class="label">Mình còn nợ người bán / nhân công</span><Money value={r.payables} class="text-xl font-bold text-red-700" /></div>
+    <div class="card"><span class="label">Lợi nhuận (doanh số − chi phí)</span><Money value={r.profit} class="text-xl font-bold text-accent" /></div>
+    <div class="card"><span class="label">Khách còn nợ (hiện tại)</span><Money value={r.customerDebt} class="text-xl font-bold text-orange" /></div>
+    <div class="card"><span class="label">Mình còn nợ người bán / nhân công</span><Money value={r.payables} class="text-xl font-bold text-red" /></div>
   </section>
   <section class="mb-4 grid gap-3 sm:grid-cols-2">
     <div class="card"><h2 class="mb-2 font-semibold">Chi phí theo loại</h2>
@@ -50,9 +50,9 @@ const chartData = { months, cats: Object.keys(CAT).map((k) => CAT[k as keyof typ
   <script is:inline>
     const c = JSON.parse(document.getElementById('chart-data').textContent);
     const money = (v) => new Intl.NumberFormat('vi-VN').format(v) + ' đ';
-    new Chart(document.getElementById('pie'), { type: 'doughnut', data: { labels: c.cats, datasets: [{ data: c.catValues, backgroundColor: ['#15803d', '#ca8a04', '#2563eb', '#9ca3af'] }] },
+    new Chart(document.getElementById('pie'), { type: 'doughnut', data: { labels: c.cats, datasets: [{ data: c.catValues, backgroundColor: ['#007aff', '#ff9500', '#34c759', '#8e8e93'] }] },
       options: { plugins: { tooltip: { callbacks: { label: (x) => `${x.label}: ${money(x.raw)}` } } } } });
-    new Chart(document.getElementById('bar'), { type: 'bar', data: { labels: ['T1','T2','T3','T4','T5','T6','T7','T8','T9','T10','T11','T12'], datasets: [{ label: 'Doanh số', data: c.months, backgroundColor: '#15803d' }] },
+    new Chart(document.getElementById('bar'), { type: 'bar', data: { labels: ['T1','T2','T3','T4','T5','T6','T7','T8','T9','T10','T11','T12'], datasets: [{ label: 'Doanh số', data: c.months, backgroundColor: '#007aff', borderRadius: 6 }] },
       options: { plugins: { legend: { display: false }, tooltip: { callbacks: { label: (x) => money(x.raw) } } }, scales: { y: { ticks: { callback: (v) => new Intl.NumberFormat('vi-VN', { notation: 'compact' }).format(v) } } } } });
   </script>
 </Layout>

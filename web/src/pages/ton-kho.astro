@@ -39,8 +39,8 @@ const vname = new Map(varieties.map((v) => [v.id, v]));
   <section class="card mb-4 overflow-x-auto">
     <table class="tbl"><thead><tr><th>Loại giống</th><th class="text-right">Tồn</th><th class="text-right">Đặt trước</th><th class="text-right">Có thể bán</th></tr></thead>
       <tbody>{varieties.map((v) => { const x = stock.get(v.id) ?? { onHand: 0, reserved: 0, available: 0 }; return (
-        <tr><td>{v.name} <span class="text-xs text-stone-500">({v.unit})</span></td><td class="text-right">{x.onHand}</td>
-          <td class="text-right">{x.reserved}</td><td class:list={['text-right font-semibold', x.available < 0 && 'text-red-700']}>{x.available}</td></tr>); })}</tbody></table>
+        <tr><td>{v.name} <span class="text-xs text-label2">({v.unit})</span></td><td class="text-right">{x.onHand}</td>
+          <td class="text-right">{x.reserved}</td><td class:list={['text-right font-semibold', x.available < 0 && 'text-red']}>{x.available}</td></tr>); })}</tbody></table>
   </section>
   <form method="post" class="card mb-4 grid gap-2 sm:grid-cols-[1fr_1.5fr_1.5fr_1fr_2fr_auto]">
     <input class="input" type="date" name="date" value={today()} />

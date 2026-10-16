@@ -79,13 +79,13 @@ const due = list.reduce((a, e) => a + expenseDue(e), 0);
     <div class="flex items-end gap-2"><button class="btn btn-primary">{editing ? 'Lưu sửa' : 'Thêm'}</button>{editing && <a class="btn" href={back}>Bỏ</a>}</div>
   </form>
   <section class="card overflow-x-auto">
-    <p class="mb-2 text-sm">Tổng <Money value={total} class="font-bold" /> · Còn nợ <Money value={due} class="font-bold text-amber-800" /></p>
+    <p class="mb-2 text-sm">Tổng <Money value={total} class="font-bold" /> · Còn nợ <Money value={due} class="font-bold text-orange" /></p>
     <table class="tbl"><thead><tr><th>Ngày</th><th>Hạng mục</th><th>SL</th><th class="text-right">Thành tiền</th><th class="text-right">Còn nợ</th><th></th></tr></thead>
       <tbody>{list.map((e) => { const dueE = expenseDue(e); return (
         <tr>
           <td>{dmy(e.date)}</td>
-          <td>{e.item}{e.vendor && <div class="text-xs text-stone-500">{e.vendor}</div>}{e.note && <div class="text-xs text-stone-500">{e.note}</div>}</td>
-          <td>{e.qty ?? ''} {e.unit}{e.price != null && <div class="text-xs text-stone-500">× {vnd(e.price)}</div>}</td>
+          <td>{e.item}{e.vendor && <div class="text-xs text-label2">{e.vendor}</div>}{e.note && <div class="text-xs text-label2">{e.note}</div>}</td>
+          <td>{e.qty ?? ''} {e.unit}{e.price != null && <div class="text-xs text-label2">× {vnd(e.price)}</div>}</td>
           <td class="text-right"><Money value={e.total} /></td>
           <td class="text-right"><Money value={dueE} /></td>
           <td class="flex flex-wrap gap-1">

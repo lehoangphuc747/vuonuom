@@ -17,14 +17,14 @@ const active = (h: string) => (h === '/' ? path === '/' : path.startsWith(h.spli
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title} · Vườn Ươm</title>
   </head>
-  <body class:list={['min-h-screen bg-stone-50 text-stone-900', fit && 'desk:flex desk:h-dvh desk:min-h-0 desk:flex-col']}>
-    <nav class="shrink-0 overflow-x-auto bg-green-800 text-white print:hidden">
-      <div class="flex gap-1 whitespace-nowrap px-2 py-2 text-sm">
-        {nav.map(([h, l]) => <a href={h} class:list={['rounded px-3 py-2', active(h) && 'bg-green-950']}>{l}</a>)}
+  <body class:list={['min-h-screen', fit && 'desk:flex desk:h-dvh desk:min-h-0 desk:flex-col']}>
+    <nav class="sticky top-0 z-10 shrink-0 overflow-x-auto border-b border-sep bg-bar backdrop-blur-xl backdrop-saturate-150 print:hidden">
+      <div class="mx-auto flex w-max gap-1 whitespace-nowrap px-2 py-1.5">
+        {nav.map(([h, l]) => <a href={h} class:list={['flex min-h-11 items-center rounded-full px-4 text-[15px] font-medium transition', active(h) ? 'bg-accent text-white' : 'text-label hover:bg-fill']}>{l}</a>)}
       </div>
     </nav>
     <main class:list={['mx-auto w-full print:max-w-none print:p-0', fit ? 'max-w-6xl p-2 desk:min-h-0 desk:flex-1' : 'max-w-5xl p-4']}>
-      <h1 class:list={['print:hidden', fit ? 'sr-only' : 'mb-4 text-xl font-bold']}>{title}</h1>
+      <h1 class:list={['print:hidden', fit ? 'sr-only' : 'mb-4 text-[28px] leading-tight font-bold']}>{title}</h1>
       <slot />
     </main>
   </body>

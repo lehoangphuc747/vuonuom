@@ -87,13 +87,13 @@ const STATUS = { preorder: 'Đặt trước', delivered: 'Đã giao', cancelled:
 const isNew = Astro.url.searchParams.has('moi');
 ---
 <Layout title={`Đơn #${id} · ${STATUS[order.status]}`}>
-  {isNew && <p class="card mb-4 border-green-300 bg-green-50">Đã lưu đơn. <a class="underline" href={`/hoa-don/${id}/in`}>In phiếu giao hàng</a></p>}
+  {isNew && <p class="card mb-4 border-accent/30 bg-accent/10">Đã lưu đơn. <a class="underline" href={`/hoa-don/${id}/in`}>In phiếu giao hàng</a></p>}
   {errors.length > 0 && <div class="err mb-4"><ul class="list-disc pl-5">{errors.map((e) => <li>{e}</li>)}</ul></div>}
 
   <section class="card mb-4 grid gap-2 sm:grid-cols-4">
     <div><span class="label">Phải trả</span><Money value={t.payable} class="text-lg font-bold" /></div>
     <div><span class="label">Đã trả</span><Money value={t.paid} class="text-lg" /></div>
-    <div><span class="label">Còn nợ</span><Money value={t.due} class="text-lg font-bold text-amber-800" /></div>
+    <div><span class="label">Còn nợ</span><Money value={t.due} class="text-lg font-bold text-orange" /></div>
     <div class="flex flex-wrap items-end gap-2">
       <a class="btn" href={`/hoa-don/${id}/in`}>In phiếu</a>
       {order.status === 'preorder' && (
@@ -114,7 +114,7 @@ const isNew = Astro.url.searchParams.has('moi');
             <td><form method="post" onsubmit="return confirm('Xóa thanh toán này?')"><input type="hidden" name="_action" value="delete-payment" />
               <input type="hidden" name="payment_id" value={p.id} /><button class="btn btn-danger">Xóa</button></form></td></tr>
         ))}
-        {order.payments.length === 0 && <tr><td colspan="5" class="text-stone-500">Chưa có thanh toán.</td></tr>}
+        {order.payments.length === 0 && <tr><td colspan="5" class="text-label2">Chưa có thanh toán.</td></tr>}
       </tbody>
     </table>
     {order.status !== 'cancelled' && t.due > 0 && (
@@ -138,7 +138,7 @@ const isNew = Astro.url.searchParams.has('moi');
     </section>
   ) : (
     <>
-      <h2 class="mb-2 font-semibold">Sửa đơn <span class="text-sm font-normal text-stone-500">(giảm giá hiện tại ≈ {pct}%)</span></h2>
+      <h2 class="mb-2 font-semibold">Sửa đơn <span class="text-sm font-normal text-label2">(giảm giá hiện tại ≈ {pct}%)</span></h2>
       <OrderForm mode={order.status === 'preorder' ? 'preorder' : 'delivered'} input={asInput} customers={customers}
         varieties={varieties} submitLabel="Lưu thay đổi" isEdit />
       <form method="post" class="card mt-4 flex flex-wrap gap-2" onsubmit="return confirm('Hủy đơn này?')">
