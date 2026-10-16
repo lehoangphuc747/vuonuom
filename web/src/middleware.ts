@@ -2,7 +2,7 @@ import { defineMiddleware } from 'astro:middleware';
 import { env } from 'cloudflare:workers';
 
 // Cloudflare Access chắn ở ngoài; đây là lớp thứ 2: kiểm tra JWT Access (chữ ký, aud, hạn)
-// và email trong danh sách OWNER_EMAIL = "a@x.com,b@y.com". Không đặt (dev local) → cho qua.
+// và email trong danh sách OWNER_EMAIL = "a@x.com,b@y.com" (phẩy/khoảng trắng/xuống dòng đều được). Không đặt (dev local) → cho qua.
 type Env = { OWNER_EMAIL?: string; ACCESS_TEAM?: string; ACCESS_AUD?: string };
 
 const b64url = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
@@ -34,7 +34,7 @@ async function accessEmail(req: Request, e: Env): Promise<string | null> {
 export const onRequest = defineMiddleware(async (ctx, next) => {
   const e = env as Env;
   if (!e.OWNER_EMAIL) return next();
-  const allowed = e.OWNER_EMAIL.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+  const allowed = e.OWNER_EMAIL.split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter(Boolean);
   const email = await accessEmail(ctx.request, e).catch(() => null);
   if (!email || !allowed.includes(email)) return new Response('Forbidden', { status: 403 });
   return next();
