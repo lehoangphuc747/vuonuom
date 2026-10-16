@@ -68,6 +68,7 @@ export const stockMoves = sqliteTable('stock_moves', {
   qty: real('qty').notNull(),
   kind: text('kind', { enum: ['import', 'propagate', 'adjust'] }).notNull(),
   note: text('note').notNull().default(''),
+  expenseId: integer('expense_id').references(() => expenses.id, { onDelete: 'cascade' }),
   createdAt: createdAt(),
 });
 

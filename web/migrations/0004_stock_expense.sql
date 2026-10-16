@@ -1,0 +1,1 @@
+ALTER TABLE `stock_moves` ADD `expense_id` integer REFERENCES expenses(id);
