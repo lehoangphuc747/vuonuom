@@ -1,7 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import OrderForm from '../../components/OrderForm.astro';
-import Money from '../../components/Money.astro';
+import DateInput from '../../components/DateInput.astro';
 import { db } from '../../lib/db';
 import * as s from '../../db/schema';
 import { asc, eq, sql } from 'drizzle-orm';
@@ -13,18 +13,26 @@ import { dmy, today, toInt, vnd } from '../../lib/format';
 const d = db();
 const id = toInt(Astro.params.id);
 let errors: string[] = [];
+let action = '';
 let posted: OrderInput | undefined;
 
 const find = async () => (await loadOrders(d)).find((o) => o.id === id);
 let order = await find();
 if (!order) return new Response('Không tìm thấy đơn', { status: 404 });
 
+const backUrl = (f: FormData) => {
+  const b = String(f.get('back') ?? '');
+  return b.startsWith('/tim-kiem') ? b : null;
+};
+const listHref = (st: string) => `/tim-kiem?loai=${st === 'preorder' ? 'dat-truoc' : 'don-hang'}`;
+
 if (Astro.request.method === 'POST') {
   const f = await Astro.request.formData();
-  const a = String(f.get('_action'));
+  action = String(f.getAll('_action').at(-1) ?? '');
   const t = orderTotals(order);
   const now = sql`(datetime('now'))`;
-  if (a === 'save') {
+  const goBack = backUrl(f) ?? `/hoa-don/${id}`;
+  if (action === 'save') {
     if (order.status === 'cancelled') errors.push('Đơn đã hủy, khôi phục trước khi sửa.');
     else {
       const r = parseOrderForm(f, order.status, true);
@@ -32,9 +40,9 @@ if (Astro.request.method === 'POST') {
       errors = r.errors;
       if (!errors.length && r.input.discount + t.paid > orderTotals({ ...r.input, payments: [] }).gross)
         errors.push('Sau khi sửa, số đã trả lớn hơn số phải trả. Xóa bớt thanh toán trước.');
-      if (!errors.length) { await updateOrder(d, id, r.input); return Astro.redirect(`/hoa-don/${id}`); }
+      if (!errors.length) { await updateOrder(d, id, r.input); return Astro.redirect(backUrl(f) ?? listHref(order.status)); }
     }
-  } else if (a === 'pay') {
+  } else if (action === 'pay') {
     const amount = toInt(f.get('amount'));
     if (order.status === 'cancelled') errors.push('Đơn đã hủy.');
     else if (amount <= 0) errors.push('Số tiền phải lớn hơn 0.');
@@ -44,22 +52,22 @@ if (Astro.request.method === 'POST') {
         orderId: id, amount, date: String(f.get('date') || today()),
         method: f.get('method') === 'transfer' ? 'transfer' : 'cash', note: String(f.get('note') ?? '').trim(),
       });
-      return Astro.redirect(`/hoa-don/${id}`);
+      return Astro.redirect(goBack);
     }
-  } else if (a === 'delete-payment') {
+  } else if (action === 'delete-payment') {
     await d.delete(s.payments).where(eq(s.payments.id, toInt(f.get('payment_id'))));
-    return Astro.redirect(`/hoa-don/${id}`);
-  } else if (a === 'cancel') {
+    return Astro.redirect(goBack);
+  } else if (action === 'cancel') {
     if (order.payments.length) errors.push('Đơn đã có thanh toán. Xóa các thanh toán trước khi hủy.');
     else {
       await d.update(s.orders).set({ status: 'cancelled', cancelledAt: today(), cancelReason: String(f.get('reason') ?? '').trim(), updatedAt: now }).where(eq(s.orders.id, id));
-      return Astro.redirect(`/hoa-don/${id}`);
+      return Astro.redirect(goBack);
     }
-  } else if (a === 'restore') {
-    const back = String(f.get('to')) === 'preorder' ? 'preorder' : 'delivered';
-    await d.update(s.orders).set({ status: back, cancelledAt: null, cancelReason: '', updatedAt: now }).where(eq(s.orders.id, id));
+  } else if (action === 'restore') {
+    const to = String(f.get('to')) === 'preorder' ? 'preorder' : 'delivered';
+    await d.update(s.orders).set({ status: to, cancelledAt: null, cancelReason: '', updatedAt: now }).where(eq(s.orders.id, id));
     return Astro.redirect(`/hoa-don/${id}`);
-  } else if (a === 'deliver') {
+  } else if (action === 'deliver') {
     if (order.status !== 'preorder') errors.push('Chỉ đơn đặt trước mới chuyển sang giao.');
     else {
       await d.update(s.orders).set({ status: 'delivered', deliveryDate: String(f.get('date') || today()), updatedAt: now }).where(eq(s.orders.id, id));
@@ -73,79 +81,111 @@ order = orders.find((o) => o.id === id)!;
 const t = orderTotals(order);
 const customers = await customerOptions(d, orders);
 const varieties = await d.select().from(s.varieties).orderBy(asc(s.varieties.name));
-const pct = t.gross > 0 ? Math.round((order.discount / t.gross) * 10000) / 100 : 0;
 const asInput: OrderInput = posted ?? {
   status: order.status === 'preorder' ? 'preorder' : 'delivered',
   customerId: order.customerId, newCustomer: false,
   shipName: order.shipName, shipPhone: order.shipPhone, shipAddress: order.shipAddress,
   orderDate: order.orderDate, deliveryDate: order.deliveryDate, deliveryMethod: order.deliveryMethod,
-  note: order.note, discountMode: 'vnd', discountValue: vnd(order.discount), discount: order.discount,
-  deposit: 0, depositMethod: 'cash',
+  note: order.note, discountMode: 'pct',
+  discountValue: t.gross > 0 ? String(Math.round((order.discount / t.gross) * 10000) / 100) : '0',
+  discount: order.discount, deposit: 0, depositMethod: 'cash', opening: 0,
   items: order.items.map((i) => ({ varietyId: i.varietyId, qty: i.qty, unit: i.unit, price: i.price })),
 };
 const STATUS = { preorder: 'Đặt trước', delivered: 'Đã giao', cancelled: 'Đã hủy' } as const;
-const isNew = Astro.url.searchParams.has('moi');
+const isSaveErr = action === 'save' && errors.length > 0;
 ---
-<Layout title={`Đơn #${id} · ${STATUS[order.status]}`}>
-  {isNew && <p class="card mb-4 border-accent/30 bg-accent/10">Đã lưu đơn. <a class="underline" href={`/hoa-don/${id}/in`}>In phiếu giao hàng</a></p>}
-  {errors.length > 0 && <div class="err mb-4"><ul class="list-disc pl-5">{errors.map((e) => <li>{e}</li>)}</ul></div>}
+<Layout title={`Đơn #${id} · ${STATUS[order.status]}`} fit>
+  <div class="flex flex-col gap-2 desk:h-full desk:min-h-0">
+    {isSaveErr && <div class="err shrink-0"><ul class="list-disc pl-5">{errors.map((e) => <li>{e}</li>)}</ul></div>}
 
-  <section class="card mb-4 grid gap-2 sm:grid-cols-4">
-    <div><span class="label">Phải trả</span><Money value={t.payable} class="text-lg font-bold" /></div>
-    <div><span class="label">Đã trả</span><Money value={t.paid} class="text-lg" /></div>
-    <div><span class="label">Còn nợ</span><Money value={t.due} class="text-lg font-bold text-orange" /></div>
-    <div class="flex flex-wrap items-end gap-2">
-      <a class="btn" href={`/hoa-don/${id}/in`}>In phiếu</a>
-      {order.status === 'preorder' && (
-        <form method="post" class="flex gap-1"><input type="hidden" name="_action" value="deliver" />
-          <input class="input w-40" type="date" name="date" value={today()} /><button class="btn btn-primary">Giao hàng</button></form>
-      )}
-    </div>
-  </section>
-
-  <section class="card mb-4">
-    <h2 class="mb-2 font-semibold">Thanh toán</h2>
-    <table class="tbl mb-3">
-      <thead><tr><th>Ngày</th><th>Hình thức</th><th>Ghi chú</th><th class="text-right">Số tiền</th><th></th></tr></thead>
-      <tbody>
-        {order.payments.map((p) => (
-          <tr><td>{dmy(p.date)}</td><td>{p.method === 'transfer' ? 'Chuyển khoản' : 'Tiền mặt'}</td><td>{p.note}</td>
-            <td class="text-right"><Money value={p.amount} /></td>
-            <td><form method="post" onsubmit="return confirm('Xóa thanh toán này?')"><input type="hidden" name="_action" value="delete-payment" />
-              <input type="hidden" name="payment_id" value={p.id} /><button class="btn btn-danger">Xóa</button></form></td></tr>
-        ))}
-        {order.payments.length === 0 && <tr><td colspan="5" class="text-label2">Chưa có thanh toán.</td></tr>}
-      </tbody>
-    </table>
-    {order.status !== 'cancelled' && t.due > 0 && (
-      <form method="post" class="grid gap-2 sm:grid-cols-[1fr_1fr_1fr_2fr_auto]">
-        <input type="hidden" name="_action" value="pay" />
-        <input class="input" type="date" name="date" value={today()} />
-        <input class="input" name="amount" inputmode="numeric" placeholder="Số tiền" value={vnd(t.due)} />
-        <select class="input" name="method"><option value="cash">Tiền mặt</option><option value="transfer">Chuyển khoản</option></select>
-        <input class="input" name="note" placeholder="Ghi chú" />
-        <button class="btn btn-primary">Ghi thu</button>
-      </form>
+    {order.status === 'cancelled' ? (
+      <section class="card shrink-0">
+        <p class="text-lg font-bold">Đã hủy ngày {dmy(order.cancelledAt ?? '')}. {order.cancelReason}</p>
+        <div class="mt-2 flex flex-wrap gap-2">
+          <a class="btn btn-yellow" href={listHref(order.status)}>Quay lại</a>
+          <form method="post" class="flex gap-2">
+            <input type="hidden" name="_action" value="restore" />
+            <select class="input w-56" name="to">
+              <option value="delivered">Khôi phục: Đã giao</option>
+              <option value="preorder">Khôi phục: Đặt trước</option>
+            </select>
+            <button class="btn btn-cyan">Khôi phục</button>
+          </form>
+        </div>
+      </section>
+    ) : (
+      <div class="desk:min-h-0 desk:flex-1">
+        <OrderForm mode={order.status === 'preorder' ? 'preorder' : 'delivered'} input={asInput} customers={customers}
+          varieties={varieties} errors={isSaveErr ? errors : []} isEdit fit backHref={listHref(order.status)} />
+      </div>
     )}
-  </section>
 
-  {order.status === 'cancelled' ? (
-    <section class="card mb-4">
-      <p class="mb-2">Đã hủy ngày {dmy(order.cancelledAt ?? '')}. {order.cancelReason}</p>
-      <form method="post" class="flex gap-2"><input type="hidden" name="_action" value="restore" />
-        <select class="input w-48" name="to"><option value="delivered">Khôi phục: Đã giao</option><option value="preorder">Khôi phục: Đặt trước</option></select>
-        <button class="btn">Khôi phục</button></form>
+    <section class="card shrink-0">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="text-lg font-bold">Thanh toán</div>
+        <div class="flex flex-wrap gap-x-6 gap-y-1">
+          <span class="text-base font-bold">Phải trả: <span class="tabular-nums">{vnd(t.payable)}</span></span>
+          <span class="text-base font-bold">Đã trả: <span class="tabular-nums">{vnd(t.paid)}</span></span>
+          <span class:list={['text-base font-bold', t.due > 0 && 'text-red']}>Còn nợ: <span class="tabular-nums">{vnd(t.due)}</span></span>
+        </div>
+        <div class="flex gap-2">
+          <a class="btn btn-yellow" href={`/hoa-don/${id}/in`}>In phiếu</a>
+          {order.status === 'preorder' && (
+            <form method="post" class="flex gap-2">
+              <input type="hidden" name="_action" value="deliver" />
+              <DateInput name="date" value={today()} />
+              <button class="btn btn-cyan">Giao hàng</button>
+            </form>
+          )}
+        </div>
+      </div>
+
+      {action !== 'save' && errors.length > 0 && (
+        <div class="err mt-2"><ul class="list-disc pl-5">{errors.map((e) => <li>{e}</li>)}</ul></div>
+      )}
+
+      <table class="tbl mt-2">
+        <thead><tr><th>Ngày</th><th>Hình thức</th><th class="text-right">Số tiền</th><th class="w-20"></th></tr></thead>
+        <tbody>
+          {order.payments.map((p) => (
+            <tr>
+              <td>{dmy(p.date)}</td>
+              <td>{p.method === 'transfer' ? 'Chuyển khoản' : 'Tiền mặt'}</td>
+              <td class="text-right tabular-nums">{vnd(p.amount)}</td>
+              <td>
+                <form method="post" onsubmit="return confirm('Xóa thanh toán này?')">
+                  <input type="hidden" name="_action" value="delete-payment" />
+                  <input type="hidden" name="payment_id" value={p.id} />
+                  <button class="btn btn-pink">Xóa</button>
+                </form>
+              </td>
+            </tr>
+          ))}
+          {order.payments.length === 0 && <tr><td colspan="4" class="text-label2">Chưa có thanh toán.</td></tr>}
+        </tbody>
+      </table>
+
+      {order.status !== 'cancelled' && t.due > 0 && (
+        <form method="post" class="mt-2 grid gap-2 sm:grid-cols-[1fr_11rem_11rem_auto] sm:items-end">
+          <input type="hidden" name="_action" value="pay" />
+          <label><span class="block text-base font-bold">Số tiền</span>
+            <input class="input money" name="amount" inputmode="numeric" value={vnd(t.due)} /></label>
+          <div><span class="block text-base font-bold">Ngày</span><DateInput name="date" value={today()} /></div>
+          <label><span class="block text-base font-bold">Hình thức</span>
+            <select class="input" name="method"><option value="cash">Tiền mặt</option><option value="transfer">Chuyển khoản</option></select></label>
+          <button class="btn btn-cyan">Lưu</button>
+        </form>
+      )}
     </section>
-  ) : (
-    <>
-      <h2 class="mb-2 font-semibold">Sửa đơn <span class="text-sm font-normal text-label2">(giảm giá hiện tại ≈ {pct}%)</span></h2>
-      <OrderForm mode={order.status === 'preorder' ? 'preorder' : 'delivered'} input={asInput} customers={customers}
-        varieties={varieties} submitLabel="Lưu thay đổi" isEdit />
-      <form method="post" class="card mt-4 flex flex-wrap gap-2" onsubmit="return confirm('Hủy đơn này?')">
-        <input type="hidden" name="_action" value="cancel" />
-        <input class="input max-w-sm" name="reason" placeholder="Lý do hủy" />
-        <button class="btn btn-danger">Hủy đơn</button>
-      </form>
-    </>
-  )}
+  </div>
+
+  <script>
+    document.addEventListener('input', (e) => {
+      const t = e.target as HTMLInputElement;
+      if (!t.classList.contains('money')) return;
+      const pos = t.value.length - t.selectionStart!;
+      t.value = t.value.trim() === '' ? '' : t.value.replace(/[^\d-]/g, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+      t.setSelectionRange(t.value.length - pos, t.value.length - pos);
+    });
+  </script>
 </Layout>
