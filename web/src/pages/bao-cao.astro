@@ -1,0 +1,58 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Money from '../components/Money.astro';
+import { db } from '../lib/db';
+import { loadOrders, loadExpenses } from '../lib/queries';
+import { periodReport, monthlySales } from '../lib/calc';
+import { today, dmy } from '../lib/format';
+
+const d0 = today();
+const p = Astro.url.searchParams;
+const from = p.get('from') || `${d0.slice(0, 7)}-01`;
+const to = p.get('to') || d0;
+const year = Number(to.slice(0, 4));
+const d = db();
+const [orders, expenses] = await Promise.all([loadOrders(d), loadExpenses(d)]);
+const r = periodReport({ from, to }, orders, expenses);
+const months = monthlySales(year, orders);
+const CAT = { supply: 'Vật tư', labor: 'Nhân công', contractor: 'Đơn vị', other: 'Khoản chi' } as const;
+const quick = [
+  ['Tháng này', `${d0.slice(0, 7)}-01`, d0],
+  ['Năm nay', `${d0.slice(0, 4)}-01-01`, d0],
+  ['Từ trước đến nay', '2000-01-01', d0],
+];
+const chartData = { months, cats: Object.keys(CAT).map((k) => CAT[k as keyof typeof CAT]), catValues: Object.values(r.expenseByCategory) };
+---
+<Layout title="Báo cáo">
+  <form class="card mb-4 flex flex-wrap items-end gap-2">
+    <label><span class="label">Từ</span><input class="input" type="date" name="from" value={from} /></label>
+    <label><span class="label">Đến</span><input class="input" type="date" name="to" value={to} /></label>
+    <button class="btn btn-primary">Xem</button>
+    {quick.map(([l, f, t]) => <a class="btn" href={`/bao-cao?from=${f}&to=${t}`}>{l}</a>)}
+  </form>
+  <p class="mb-2 text-sm text-stone-600">Kỳ {dmy(from)} – {dmy(to)}</p>
+  <section class="mb-4 grid gap-3 sm:grid-cols-3">
+    <div class="card"><span class="label">Doanh số (hàng đã giao)</span><Money value={r.sales} class="text-xl font-bold" /></div>
+    <div class="card"><span class="label">Thực thu (tiền đã nhận)</span><Money value={r.cashIn} class="text-xl font-bold" /></div>
+    <div class="card"><span class="label">Chi phí</span><Money value={r.expenseTotal} class="text-xl font-bold" /></div>
+    <div class="card"><span class="label">Lợi nhuận (doanh số − chi phí)</span><Money value={r.profit} class="text-xl font-bold text-green-800" /></div>
+    <div class="card"><span class="label">Khách còn nợ (hiện tại)</span><Money value={r.customerDebt} class="text-xl font-bold text-amber-800" /></div>
+    <div class="card"><span class="label">Mình còn nợ người bán / nhân công</span><Money value={r.payables} class="text-xl font-bold text-red-700" /></div>
+  </section>
+  <section class="mb-4 grid gap-3 sm:grid-cols-2">
+    <div class="card"><h2 class="mb-2 font-semibold">Chi phí theo loại</h2>
+      <ul class="mb-2 text-sm">{Object.entries(r.expenseByCategory).map(([k, v]) => <li class="flex justify-between"><span>{CAT[k as keyof typeof CAT]}</span><Money value={v} /></li>)}</ul>
+      <canvas id="pie" height="220"></canvas></div>
+    <div class="card"><h2 class="mb-2 font-semibold">Doanh số theo tháng {year}</h2><canvas id="bar" height="220"></canvas></div>
+  </section>
+  <script type="application/json" id="chart-data" set:html={JSON.stringify(chartData)} />
+  <script is:inline src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <script is:inline>
+    const c = JSON.parse(document.getElementById('chart-data').textContent);
+    const money = (v) => new Intl.NumberFormat('vi-VN').format(v) + ' đ';
+    new Chart(document.getElementById('pie'), { type: 'doughnut', data: { labels: c.cats, datasets: [{ data: c.catValues, backgroundColor: ['#15803d', '#ca8a04', '#2563eb', '#9ca3af'] }] },
+      options: { plugins: { tooltip: { callbacks: { label: (x) => `${x.label}: ${money(x.raw)}` } } } } });
+    new Chart(document.getElementById('bar'), { type: 'bar', data: { labels: ['T1','T2','T3','T4','T5','T6','T7','T8','T9','T10','T11','T12'], datasets: [{ label: 'Doanh số', data: c.months, backgroundColor: '#15803d' }] },
+      options: { plugins: { legend: { display: false }, tooltip: { callbacks: { label: (x) => money(x.raw) } } }, scales: { y: { ticks: { callback: (v) => new Intl.NumberFormat('vi-VN', { notation: 'compact' }).format(v) } } } } });
+  </script>
+</Layout>
