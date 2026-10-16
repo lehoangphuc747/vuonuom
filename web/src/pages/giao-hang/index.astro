@@ -1,0 +1,32 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import OrderForm from '../../components/OrderForm.astro';
+import { db } from '../../lib/db';
+import * as s from '../../db/schema';
+import { asc, eq } from 'drizzle-orm';
+import { loadOrders, customerOptions } from '../../lib/queries';
+import { parseOrderForm, createOrder, type OrderInput } from '../../lib/orders';
+
+const d = db();
+let errors: string[] = [];
+let input: OrderInput | undefined;
+if (Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  const status = f.getAll('_action').at(-1) === 'preorder' ? 'preorder' : 'delivered';
+  const r = parseOrderForm(f, status, false);
+  ({ errors, input } = r);
+  if (!errors.length) {
+    const res = await createOrder(d, r.input);
+    // Chỉ có công nợ cũ, không có sản phẩm → không tạo đơn.
+    if (res.orderId === null) return Astro.redirect(`/khach-hang/${res.customerId}?ok=1`);
+    if (r.input.status === 'preorder') return Astro.redirect('/tim-kiem?loai=dat-truoc&ok=1');
+    return Astro.redirect(`/hoa-don/${res.orderId}/in`);
+  }
+}
+const orders = await loadOrders(d);
+const customers = await customerOptions(d, orders);
+const varieties = await d.select().from(s.varieties).where(eq(s.varieties.active, true)).orderBy(asc(s.varieties.name));
+---
+<Layout title="Giao hàng" fit>
+  <OrderForm mode="delivered" input={input} customers={customers} varieties={varieties} errors={errors} fit backHref="/" />
+</Layout>
