@@ -1,81 +1,66 @@
 @import "tailwindcss";
 
-/* Màn hình máy tính đủ cao: các trang "fit" nằm gọn trong 1 khung, không cuộn trang. */
-/* `screen` để mọi style desk: không lọt vào bản in (khổ in rộng vẫn có thể >=1024px). */
+/* Máy tính đủ cao: trang "fit" nằm gọn 1 khung, không cuộn trang. Chỉ màn hình, không áp khi in. */
 @custom-variant desk (@media screen and (min-width: 1024px) and (min-height: 600px));
 
-/* Sidebar đang thu gọn (class `collapsed` trên <html>, do script ở đầu Layout.astro bật). */
-@custom-variant collapsed (:where(html.collapsed) &);
-
-/* Token kiểu Apple HIG: tự đổi sáng/tối. Khi in luôn dùng bản sáng. */
-:root {
-  --sys-blue: #007aff;
-  --sys-green: #34c759;
-  --sys-orange: #ff9500;
-  --sys-red: #ff3b30;
-  --sys-bg: #ffffff;
-  --sys-bg2: #f2f2f7;
-  --sys-fill: rgb(120 120 128 / 0.12);
-  --sys-label: #000000;
-  --sys-label2: rgb(60 60 67 / 0.6);
-  --sys-sep: rgb(60 60 67 / 0.18);
-  --sys-bar: rgb(249 249 249 / 0.78);
-  color-scheme: light dark;
-}
-@media screen and (prefers-color-scheme: dark) {
-  :root {
-    --sys-blue: #0a84ff;
-    --sys-green: #30d158;
-    --sys-orange: #ff9f0a;
-    --sys-red: #ff453a;
-    --sys-bg: #000000;
-    --sys-bg2: #1c1c1e;
-    --sys-fill: rgb(118 118 128 / 0.24);
-    --sys-label: #ffffff;
-    --sys-label2: rgb(235 235 245 / 0.6);
-    --sys-sep: rgb(84 84 88 / 0.6);
-    --sys-bar: rgb(29 29 31 / 0.72);
-  }
-}
-@media print {
-  :root { color-scheme: light; }
-}
-
 @theme {
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --color-accent: var(--sys-blue);
-  --color-green: var(--sys-green);
-  --color-orange: var(--sys-orange);
-  --color-red: var(--sys-red);
-  --color-bg: var(--sys-bg);
-  --color-bg2: var(--sys-bg2);
-  --color-fill: var(--sys-fill);
-  --color-label: var(--sys-label);
-  --color-label2: var(--sys-label2);
-  --color-sep: var(--sys-sep);
-  --color-bar: var(--sys-bar);
+  --font-sans: Arial, Helvetica, "Segoe UI", sans-serif;
+  --color-xl-bg: #f0f0f0;
+  --color-xl-line: #a0a0a0;
+  --color-xl-green: #c0ffc0;
+  --color-xl-cyan: #c0ffff;
+  --color-xl-yellow: #ffffc0;
+  --color-xl-peach: #ffe0c0;
+  --color-xl-pink: #ffc0c0;
+  --color-xl-blue: #0000c0;
+  --color-xl-orange: #ffc080;
+  --color-brand-brown: #6b4226;
+  --color-brand-olive: #7f9a3c;
+  --color-brand-navy: #1f3a5f;
+  --color-brand-peach: #fbe3d3;
+  /* tên cũ, để code cũ không vỡ */
+  --color-accent: #0000c0;
+  --color-red: #c00000;
+  --color-green: #2e7d32;
+  --color-orange: #b45309;
+  --color-bg: #ffffff;
+  --color-bg2: #f0f0f0;
+  --color-fill: #e8e8e8;
+  --color-label: #000000;
+  --color-label2: #555555;
+  --color-sep: #d0d0d0;
+  --color-bar: #f0f0f0;
 }
+:root { color-scheme: light; }
 
 @layer base {
-  body { @apply bg-bg2 font-sans text-label antialiased; letter-spacing: -0.01em; }
-  h1 { letter-spacing: -0.02em; }
-  :focus-visible { outline: 3px solid color-mix(in srgb, var(--sys-blue) 45%, transparent); outline-offset: 1px; }
+  body { @apply bg-xl-bg font-sans text-black; }
 }
 
 @layer components {
-  .btn { @apply inline-flex min-h-11 items-center justify-center gap-1 rounded-xl bg-fill px-4 text-[15px] font-semibold text-accent transition active:scale-[0.97] active:opacity-70; }
-  .btn-primary { @apply bg-accent text-white; }
-  .btn-danger { @apply bg-fill text-red; }
-  .input { @apply min-h-11 w-full rounded-xl border-0 bg-fill px-3 text-base text-label placeholder:text-label2 focus:ring-2 focus:ring-accent focus:outline-none; }
-  .label { @apply mb-1 block text-[13px] font-medium text-label2; }
-  .card { @apply rounded-[18px] bg-bg p-4; }
-  .tbl { @apply w-full text-[15px]; }
-  .tbl th { @apply border-b border-sep px-2 py-2 text-left text-[12px] font-semibold tracking-wide text-label2 uppercase; }
-  .tbl td { @apply border-b border-sep px-2 py-2.5 align-top; }
-  .tbl tr:last-child td { @apply border-b-0; }
-  .fld { @apply block desk:grid desk:grid-cols-[6.5rem_1fr] desk:items-center desk:gap-2; }
-  .fld > .label { @apply desk:mb-0; }
-  .fit-form .input { @apply desk:min-h-9 desk:text-sm; }
-  .fit-form .btn { @apply desk:min-h-10; }
-  .err { @apply rounded-xl bg-bg p-3 text-sm font-medium text-red ring-1 ring-red; }
+  .label { @apply mb-1 block text-base font-bold text-black md:text-lg; }
+  .input { @apply min-h-11 w-full border border-xl-line bg-white px-2 text-base font-semibold text-black outline-none focus:border-xl-blue focus:ring-2 focus:ring-xl-blue/30 md:text-lg; }
+  .input[readonly] { @apply bg-xl-bg; }
+  .btn { @apply inline-flex min-h-12 select-none items-center justify-center gap-2 border border-xl-line bg-white px-4 text-base font-bold text-black shadow-[1px_1px_0_#808080] active:translate-y-px active:shadow-none disabled:opacity-40 md:text-lg; }
+  .btn-green { @apply bg-xl-green; }
+  .btn-cyan { @apply bg-xl-cyan; }
+  .btn-yellow { @apply bg-xl-yellow; }
+  .btn-peach { @apply bg-xl-peach; }
+  .btn-pink { @apply bg-xl-pink; }
+  .btn-blue { @apply bg-xl-blue text-white; }
+  .btn-orange { @apply bg-xl-orange; }
+  .btn-primary { @apply bg-xl-cyan; }
+  .btn-danger { @apply bg-xl-pink; }
+  .card { @apply border border-xl-line bg-white p-3; }
+  .tbl { @apply w-full border-collapse bg-white text-sm md:text-base; }
+  .tbl th { @apply sticky top-0 z-[1] border-b-2 border-xl-line bg-white px-2 py-1.5 text-left font-bold whitespace-nowrap; }
+  .tbl td { @apply border-b border-[#e0e0e0] px-2 py-1.5 align-top; }
+  .tbl tbody tr[data-href], .tbl tbody tr.clickable { @apply cursor-pointer hover:bg-xl-cyan/40; }
+  .err { @apply border-2 border-[#c00000] bg-white p-2 font-bold text-[#c00000]; }
+  .ok { @apply border-2 border-[#2e7d32] bg-white p-2 font-bold text-[#2e7d32]; }
+  /* hàng nhãn | ô (máy tính) */
+  .fld { @apply block md:grid md:grid-cols-[10rem_1fr] md:items-center md:gap-2; }
+  .fld > .label { @apply md:mb-0; }
+  /* Tailwind v4 không cho @apply một class component khác, nên chép lại utilities của .btn. */
+  .menu-btn { @apply inline-flex select-none items-center justify-center gap-2 border border-xl-line bg-white px-4 font-bold text-black shadow-[1px_1px_0_#808080] active:translate-y-px active:shadow-none disabled:opacity-40 min-h-28 text-2xl md:min-h-40 md:text-5xl; }
 }
