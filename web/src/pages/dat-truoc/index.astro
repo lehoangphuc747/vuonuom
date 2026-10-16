@@ -27,10 +27,15 @@ const d0 = today();
   <div class="grid gap-3">
     {list.map((o) => {
       const t = orderTotals(o);
+      const late = Math.round((Date.parse(d0) - Date.parse(o.deliveryDate)) / 86400_000);
+      const soon = late >= -2 && late <= 0;
       return (
-        <a href={`/hoa-don/${o.id}`} class:list={['card block hover:ring-2 hover:ring-accent', o.deliveryDate < d0 && 'ring-2 ring-red']}>
+        <a href={`/hoa-don/${o.id}`} class:list={['card block hover:ring-2 hover:ring-accent', late > 0 && 'ring-1 ring-red']}>
           <div class="flex flex-wrap justify-between gap-2">
-            <strong>{o.shipName}</strong>
+            <span class="flex items-center gap-2"><strong>{o.shipName}</strong>
+              {late > 0 && <span class="rounded-full bg-red px-2 py-0.5 text-[11px] font-semibold text-white">Trễ {late} ngày</span>}
+              {soon && <span class="rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-white">{late === 0 ? 'Giao hôm nay' : `Còn ${-late} ngày`}</span>}
+            </span>
             <span>Giao {dmy(o.deliveryDate)} <span class="text-xs text-label2">({lunarLabel(o.deliveryDate)})</span></span>
           </div>
           <div class="text-sm text-label2">{o.items.map((i) => `${vname.get(i.varietyId)?.name} ${i.qty} ${i.unit}`).join(', ')}</div>
