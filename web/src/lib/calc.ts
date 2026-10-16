@@ -112,6 +112,16 @@ export function customerTotalDebt(
   return customerDebt(orders, customerId) + familyBalance(ledger.filter((l) => l.customerId === customerId));
 }
 
+// Tổng "khách còn nợ" toàn cửa hàng: mọi đơn đã giao (kể cả khách lẻ, customer_id NULL)
+// + số dư của tất cả sổ ghi nợ riêng. Không dùng tổng `customerOptions[].debt` vì nó
+// bỏ sót nợ của đơn không gắn khách và sẽ lệch với báo cáo.
+export function allCustomerDebt(
+  orders: OrderLike[],
+  ledger: { kind: 'lend' | 'collect' | 'repay'; amount: number }[],
+) {
+  return customerDebt(orders) + familyBalance(ledger);
+}
+
 export function lastDiscountPct(orders: OrderLike[], customerId: number) {
   const last = orders
     .filter((o) => o.customerId === customerId && o.status !== 'cancelled')
