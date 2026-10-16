@@ -1,6 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import Money from '../components/Money.astro';
+import Icon from '../components/Icon.astro';
 import { db } from '../lib/db';
 import * as s from '../db/schema';
 import { loadOrders } from '../lib/queries';
@@ -15,14 +16,26 @@ const d0 = today();
 const in7 = new Date(Date.parse(d0) + 7 * 86400_000).toISOString().slice(0, 10);
 const upcoming = orders.filter((o) => o.status === 'preorder' && o.deliveryDate <= in7).sort((a, b) => a.deliveryDate.localeCompare(b.deliveryDate));
 const vname = new Map(varieties.map((v) => [v.id, v.name]));
+const tiles = [
+  { h: '/giao-hang/moi', l: 'Giao hàng', i: 'plus', c: 'bg-accent' },
+  { h: '/dat-truoc/moi', l: 'Đặt trước', i: 'calendar', c: 'bg-[#5856d6]' },
+  { h: '/hoa-don', l: 'Hóa đơn', i: 'receipt', c: 'bg-[#ff2d55]' },
+  { h: '/khach-hang', l: 'Khách hàng', i: 'people', c: 'bg-[#32ade6]' },
+  { h: '/ton-kho', l: 'Tồn kho', i: 'box', c: 'bg-green' },
+  { h: '/chi-phi', l: 'Chi phí', i: 'wallet', c: 'bg-orange' },
+  { h: '/ba-me', l: 'Sổ Ba mẹ', i: 'heart', c: 'bg-red' },
+  { h: '/bao-cao', l: 'Báo cáo', i: 'chart', c: 'bg-[#af52de]' },
+  { h: '/cai-dat', l: 'Cài đặt', i: 'gear', c: 'bg-[#8e8e93]' },
+] as const;
 ---
 <Layout title="Trang chủ">
   <p class="mb-4 text-sm text-label2">Hôm nay {dmy(d0)} · {lunarLabel(d0)}</p>
-  <section class="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-    <a href="/giao-hang/moi" class="btn btn-primary py-4 text-base">+ Giao hàng</a>
-    <a href="/dat-truoc/moi" class="btn py-4 text-base">+ Đặt trước</a>
-    <a href="/hoa-don?no=1" class="btn py-4 text-base">Đơn còn nợ</a>
-    <a href="/ton-kho" class="btn py-4 text-base">Nhập kho</a>
+  <section class="card mb-4 grid grid-cols-4 gap-y-4 sm:grid-cols-5 lg:grid-cols-9">
+    {tiles.map((t) => (
+      <a href={t.h} class="flex flex-col items-center gap-1.5 text-center text-[12px] font-medium active:opacity-60">
+        <span class:list={['grid size-14 place-items-center rounded-[16px] text-white shadow-sm', t.c]}><Icon name={t.i} class="size-7" /></span>{t.l}
+      </a>
+    ))}
   </section>
   <section class="mb-4 grid gap-3 sm:grid-cols-2">
     <div class="card"><span class="label">Khách còn nợ</span><Money value={customerDebt(orders)} class="text-2xl font-bold text-orange" /></div>
