@@ -5,7 +5,7 @@ import { db } from '../../lib/db';
 import * as s from '../../db/schema';
 import { asc, eq, sql } from 'drizzle-orm';
 import { loadExpenses, loadOrders } from '../../lib/queries';
-import { setPaid, isPaid } from '../../lib/expenses';
+import { setPaid, isPaid, thienFromVi } from '../../lib/expenses';
 import { stockByVariety, sum } from '../../lib/calc';
 import { dmy, today, toInt, toQty, vnd } from '../../lib/format';
 
@@ -25,12 +25,10 @@ if (Astro.request.method === 'POST') {
     const varietyId = toInt(str('variety_id'));
     const trays = toQty(str('qty'));
     const price = toInt(str('price'));
-    const thien = toQty(str('thien'));
     const total = Math.round(trays * price);
     if (!varietyId) error = 'Chọn loại giống.';
     else if (trays <= 0) error = 'Số lượng (Vỉ) phải lớn hơn 0.';
     else if (price < 0) error = 'Đơn giá không được âm.';
-    else if (thien < 0) error = 'Số lượng cây (Thiên) không được âm.';
     else {
       const maxId = sql`(SELECT max(id) FROM expenses)`;
       const stmts: any[] = [
@@ -38,11 +36,36 @@ if (Astro.request.method === 'POST') {
           category: 'labor', date, item: 'Công cắm vỉ', qty: trays, unit: 'Vỉ', price, total, note: str('note'),
         }),
         d.insert(s.stockMoves).values({
-          date, varietyId, qty: thien, kind: 'propagate', note: 'Cắm vỉ', expenseId: maxId,
+          date, varietyId, qty: thienFromVi(trays), kind: 'propagate', note: 'Cắm vỉ', expenseId: maxId,
         }),
       ];
       if (str('paid')) stmts.push(d.insert(s.expensePayments).values({ expenseId: maxId, date, amount: total }));
       await d.batch(stmts as [any, ...any[]]);
+      return Astro.redirect(`/nhan-cong/cam-vi?from=${from}&to=${to}`);
+    }
+  } else if (a === 'update') {
+    const id = toInt(str('id'));
+    const date = str('date') || d0;
+    const varietyId = toInt(str('variety_id'));
+    const trays = toQty(str('qty'));
+    const price = toInt(str('price'));
+    const total = Math.round(trays * price);
+    const old = (await loadExpenses(d)).find((x) => x.id === id);
+    if (!old) error = 'Không tìm thấy dòng cần sửa.';
+    else if (!varietyId) error = 'Chọn loại giống.';
+    else if (trays <= 0) error = 'Số lượng (Vỉ) phải lớn hơn 0.';
+    else if (price < 0) error = 'Đơn giá không được âm.';
+    else {
+      const paid = !!str('paid');
+      const wasPaid = isPaid(old);
+      const stmts: any[] = [
+        d.update(s.expenses).set({ date, qty: trays, price, total, note: str('note'), updatedAt: sql`(datetime('now'))` }).where(eq(s.expenses.id, id)),
+        d.update(s.stockMoves).set({ date, varietyId, qty: thienFromVi(trays) }).where(eq(s.stockMoves.expenseId, id)),
+      ];
+      if (paid && wasPaid) stmts.push(d.update(s.expensePayments).set({ amount: total }).where(eq(s.expensePayments.expenseId, id)));
+      if (!paid && wasPaid) stmts.push(d.delete(s.expensePayments).where(eq(s.expensePayments.expenseId, id)));
+      await d.batch(stmts as [any, ...any[]]);
+      if (paid && !wasPaid) await setPaid(d, id, true);
       return Astro.redirect(`/nhan-cong/cam-vi?from=${from}&to=${to}`);
     }
   } else if (a === 'toggle-paid') {
@@ -66,7 +89,11 @@ const [expenses, orders, varieties, moves] = await Promise.all([
   d.select().from(s.stockMoves),
 ]);
 const thienByExpense = new Map<number, number>();
-for (const m of moves) if (m.expenseId) thienByExpense.set(m.expenseId, (thienByExpense.get(m.expenseId) ?? 0) + m.qty);
+const varietyByExpense = new Map<number, number>();
+for (const m of moves) if (m.expenseId) {
+  thienByExpense.set(m.expenseId, (thienByExpense.get(m.expenseId) ?? 0) + m.qty);
+  varietyByExpense.set(m.expenseId, m.varietyId);
+}
 const list = expenses.filter((e) => e.category === 'labor' && e.date >= from && e.date <= to);
 const totMoney = sum(list.map((e) => e.total));
 const totThien = sum(list.map((e) => thienByExpense.get(e.id) ?? 0));
@@ -122,8 +149,11 @@ const rowsData = [
                 </form>
               </td>
               <td>{e.note}</td>
-              <td>
-                <form method="post" onsubmit="return confirm('Xóa dòng này?')">
+              <td class="whitespace-nowrap">
+                <button type="button" class="edit-row border border-xl-line bg-xl-yellow px-2 text-sm font-bold"
+                  data-id={e.id} data-date={e.date} data-variety={varietyByExpense.get(e.id) ?? ''} data-qty={e.qty ?? ''}
+                  data-price={e.price ?? 0} data-note={e.note} data-paid={isPaid(e) ? '1' : ''}>Sửa</button>
+                <form method="post" class="inline" onsubmit="return confirm('Xóa dòng này?')">
                   <input type="hidden" name="_action" value="delete" />
                   <input type="hidden" name="id" value={e.id} />
                   <button class="border border-xl-line bg-xl-pink px-2 text-sm font-bold">Xóa</button>
@@ -138,8 +168,11 @@ const rowsData = [
   </div>
 
   <dialog id="add" class="w-[min(94vw,40rem)] border border-xl-line bg-white p-3">
-    <form method="post" class="grid gap-2 sm:grid-cols-2">
-      <input type="hidden" name="_action" value="save" />
+    <form method="post" class="grid gap-2 sm:grid-cols-2" id="add-form">
+      <input type="hidden" name="_action" id="f-action" value="save" />
+      <input type="hidden" name="id" id="f-id" value="" />
+      <input type="hidden" name="was_paid" id="f-was-paid" value="" />
+      <div class="sm:col-span-2 text-lg font-bold" id="f-title">Thêm mới công cắm vỉ</div>
       <div class="sm:col-span-2"><span class="block text-base font-bold">Ngày</span><DateInput name="date" value={d0} /></div>
       <label class="sm:col-span-2"><span class="block text-base font-bold">Loại giống</span>
         <select class="input" name="variety_id" id="f-variety">
@@ -149,8 +182,10 @@ const rowsData = [
       <label><span class="block text-base font-bold">Số lượng (Vỉ)</span><input class="input" name="qty" id="f-qty" inputmode="decimal" /></label>
       <label><span class="block text-base font-bold">Đơn giá (VNĐ/Vỉ)</span><input class="input money" name="price" id="f-price" inputmode="numeric" /></label>
       <label><span class="block text-base font-bold">Thành tiền</span><input class="input" id="f-total" readonly value="0" /></label>
-      <label><span class="block text-base font-bold">Số lượng cây (Thiên)</span><input class="input" name="thien" inputmode="decimal" /></label>
-      <label class="flex items-center gap-2 sm:col-span-2"><input type="checkbox" name="paid" value="1" /> Đã thanh toán</label>
+      <label><span class="block text-base font-bold">Số lượng cây (Thiên) = Vỉ / 5</span><input class="input" id="f-thien" readonly value="0" /></label>
+      <label class="flex w-fit cursor-pointer items-center gap-2 border border-xl-line bg-xl-bg px-3 py-2 text-base font-bold sm:col-span-2">
+        <input type="checkbox" name="paid" id="f-paid" value="1" class="size-5 cursor-pointer accent-accent" /> Đã thanh toán
+      </label>
       <label class="sm:col-span-2"><span class="block text-base font-bold">Ghi chú</span><input class="input" name="note" /></label>
       <div class="flex justify-end gap-2 sm:col-span-2">
         <button type="button" id="cancel-add" class="btn btn-yellow">Hủy</button>
@@ -163,16 +198,55 @@ const rowsData = [
   <script is:inline src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script>
     const dlg = document.querySelector('#add') as HTMLDialogElement;
-    document.querySelector('#open-add')!.addEventListener('click', () => dlg.showModal());
-    document.querySelector('#cancel-add')!.addEventListener('click', () => dlg.close());
-
+    const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
     const fmt = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
     const int = (s: string) => Number(s.replace(/[^\d-]/g, '')) || 0;
     const qty = (s: string) => Number(s.replace(',', '.')) || 0;
-    const totalEl = document.querySelector('#f-total') as HTMLInputElement;
+    const totalEl = $<HTMLInputElement>('#f-total');
+    const thienEl = $<HTMLInputElement>('#f-thien');
     const recompute = () => {
-      totalEl.value = fmt(Math.round(qty((document.querySelector('#f-qty') as HTMLInputElement).value) * int((document.querySelector('#f-price') as HTMLInputElement).value)));
+      const vi = qty($<HTMLInputElement>('#f-qty').value);
+      totalEl.value = fmt(Math.round(vi * int($<HTMLInputElement>('#f-price').value)));
+      thienEl.value = String(vi / 5);
     };
+
+    // form.reset() không đụng tới chữ ngày hiển thị của DateInput, nên đặt lại qua event "datevalue".
+    const setDate = (iso: string) =>
+      dlg.querySelector<HTMLInputElement>('input[name=date]')!.dispatchEvent(new CustomEvent('datevalue', { detail: iso }));
+    const resetForm = () => {
+      ($<HTMLFormElement>('#add-form')).reset();
+      setDate(dlg.querySelector<HTMLInputElement>('input[name=date]')!.defaultValue);
+    };
+
+    // Thêm mới: form về trạng thái "save" (rỗng).
+    $('#open-add').addEventListener('click', () => {
+      resetForm();
+      $<HTMLInputElement>('#f-action').value = 'save';
+      $<HTMLInputElement>('#f-id').value = '';
+      $<HTMLInputElement>('#f-was-paid').value = '';
+      $('#f-title').textContent = 'Thêm mới công cắm vỉ';
+      recompute();
+      dlg.showModal();
+    });
+    $('#cancel-add').addEventListener('click', () => dlg.close());
+
+    // Sửa: điền form từ data-* của dòng, đổi action sang "update".
+    document.querySelectorAll<HTMLButtonElement>('.edit-row').forEach((b) => b.addEventListener('click', () => {
+      const ds = b.dataset;
+      resetForm();
+      $<HTMLInputElement>('#f-action').value = 'update';
+      $<HTMLInputElement>('#f-id').value = ds.id!;
+      $<HTMLInputElement>('#f-was-paid').value = ds.paid ?? '';
+      $('#f-title').textContent = 'Sửa công cắm vỉ';
+      setDate(ds.date!);
+      $<HTMLSelectElement>('#f-variety').value = ds.variety ?? '';
+      $<HTMLInputElement>('#f-qty').value = ds.qty ?? '';
+      $<HTMLInputElement>('#f-price').value = fmt(Number(ds.price));
+      $<HTMLInputElement>('#f-paid').checked = !!ds.paid;
+      $<HTMLInputElement>('input[name=note]').value = ds.note ?? '';
+      recompute();
+      dlg.showModal();
+    }));
     document.querySelector('#add')!.addEventListener('input', (e) => {
       const t = e.target as HTMLInputElement;
       if (t.classList.contains('money')) {

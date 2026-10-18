@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isPaid } from './expenses';
+import { isPaid, thienFromVi } from './expenses';
 
 // §3 của plan: "Đã thanh toán" = có 1 dòng expense_payments bằng ĐÚNG total;
 // "Chưa thanh toán" = không có dòng nào. Trả một phần vẫn là chưa thanh toán.
@@ -17,5 +17,12 @@ describe('isPaid', () => {
   });
   it('nhiều dòng cộng lại đủ total → đã thanh toán', () => {
     expect(isPaid(e(75_530, [50_000, 25_530]))).toBe(true);
+  });
+});
+
+describe('thienFromVi', () => {
+  it('5 vỉ = 1 thiên', () => {
+    expect(thienFromVi(5)).toBe(1);
+    expect(thienFromVi(1517)).toBe(303.4);
   });
 });

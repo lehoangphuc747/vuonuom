@@ -15,6 +15,10 @@ export async function setPaid(d: DB, expenseId: number, paid: boolean) {
   await d.batch(stmts as [any, ...any[]]);
 }
 
+// Quy định: 5 vỉ = 1 thiên (hiện chỉ có giống Makoto).
+export const VI_PER_THIEN = 5;
+export const thienFromVi = (vi: number) => vi / VI_PER_THIEN;
+
 /**
  * Trạng thái thanh toán của 1 khoản chi (theo §3 của plan): "Đã thanh toán" khi
  * tổng các dòng `expense_payments` đã bằng `total`; trả một phần vẫn là chưa.

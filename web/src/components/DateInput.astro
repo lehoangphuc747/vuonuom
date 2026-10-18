@@ -72,6 +72,8 @@ const p2 = (n: number) => String(n).padStart(2, '0');
 
     const open = () => { [vy, vm] = hidden.value.split('-').map(Number); render(); pop.hidden = false; };
     const close = () => { pop.hidden = true; };
+    // Đặt ngày từ code (vd. form Sửa): bắn event "datevalue" lên hidden input.
+    hidden.addEventListener('datevalue', (e) => setValue((e as CustomEvent<string>).detail));
     root.querySelector('[data-open]')!.addEventListener('click', () => (pop.hidden ? open() : close()));
     pop.addEventListener('click', (e) => {
       const t = (e.target as HTMLElement).closest('button') as HTMLButtonElement | null;
