@@ -18,9 +18,9 @@ out = [
     "DELETE FROM sqlite_sequence WHERE name IN ('payments','order_items','orders','family_ledger','customers','stock_moves');",
     "DELETE FROM expense_payments WHERE expense_id IN (SELECT id FROM expenses WHERE category <> 'supply');",
     "DELETE FROM expenses WHERE category <> 'supply';",
-    "INSERT OR IGNORE INTO varieties (name, unit, default_price) VALUES ('Cúc pha lê', 'Thiên', 220000), ('Cúc vàng Đà Lạt', 'Thiên', 170000);",
+    "DELETE FROM varieties WHERE name <> 'Makoto';",
 ]
-V = {"Makoto": 190000, "Cúc pha lê": 220000, "Cúc vàng Đà Lạt": 170000}
+V = {"Makoto": 190000}  # chỉ giữ giống Makoto
 vid = lambda n: f"(SELECT id FROM varieties WHERE name = {q(n)})"
 
 customers = [
@@ -39,7 +39,7 @@ for m in range(1, 11):
     for name in V:
         out.append(f"INSERT INTO stock_moves (date, variety_id, qty, kind, note) VALUES ('2026-{m:02d}-02', {vid(name)}, {random.choice([80, 100, 120])}, 'import', 'Nhập giống đợt tháng {m}');")
 out.append(f"INSERT INTO stock_moves (date, variety_id, qty, kind, note) VALUES ('2026-01-05', {vid('Makoto')}, 300, 'import', 'Mua giống đầu vụ');")
-out.append(f"INSERT INTO stock_moves (date, variety_id, qty, kind, note) VALUES ('2026-09-30', {vid('Cúc pha lê')}, -12, 'adjust', 'Kiểm kê: hư do mưa');")
+out.append(f"INSERT INTO stock_moves (date, variety_id, qty, kind, note) VALUES ('2026-09-30', {vid('Makoto')}, -12, 'adjust', 'Kiểm kê: hư do mưa');")
 
 
 def order(status, cname, day, items, pays, discount_pct=0, method="ship", note=""):
@@ -63,7 +63,7 @@ names = [c[0] for c in customers]
 for i in range(26):
     day = -random.randint(3, 280)
     cname = random.choice(names + [None])
-    items = [(v, random.choice([5, 10, 15, 20, 30])) for v in random.sample(list(V), random.choice([1, 1, 2]))]
+    items = [(v, random.choice([5, 10, 15, 20, 30])) for v in random.sample(list(V), 1)]
     if cname is None:
         order("delivered", None, day, items, [(0, 1, "cash", "Thanh toán khi giao")], method="pickup")
         continue
@@ -79,11 +79,11 @@ for i in range(26):
                    "(SELECT sum(amount) FROM payments WHERE order_id = o.id), 'cash', 'Trả nốt' FROM orders o WHERE id = (SELECT max(id) FROM orders);")
 
 # Đặt trước sắp giao
-order("preorder", "HTX Hoa Thái Phiên", 2, [("Makoto", 40), ("Cúc pha lê", 20)], [(-7, 0.3, "transfer", "Tiền cọc")], 5)
-order("preorder", "Chị Tư Lan", 5, [("Cúc vàng Đà Lạt", 15)], [(-7, 0.2, "cash", "Tiền cọc")])
+order("preorder", "HTX Hoa Thái Phiên", 2, [("Makoto", 60)], [(-7, 0.3, "transfer", "Tiền cọc")], 5)
+order("preorder", "Chị Tư Lan", 5, [("Makoto", 15)], [(-7, 0.2, "cash", "Tiền cọc")])
 order("preorder", "Vườn hoa Minh Tâm", 12, [("Makoto", 25)], [(-7, 0.5, "transfer", "Tiền cọc")])
 order("preorder", "Anh Bảy Tài", -1, [("Makoto", 10)], [], note="Khách hẹn lại, chưa lấy")
-order("cancelled", "Cô Sáu Hoa", -40, [("Cúc pha lê", 10)], [], note="")
+order("cancelled", "Cô Sáu Hoa", -40, [("Makoto", 10)], [], note="")
 out.append("UPDATE orders SET cancelled_at = " + q(d(-41)) + ", cancel_reason = 'Khách đổi ý' WHERE status = 'cancelled';")
 
 # Chi phí khác
