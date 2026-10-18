@@ -100,6 +100,30 @@ export function monthlySales(year: number, orders: OrderLike[]) {
   return m;
 }
 
+// Dòng tiền từng tháng trong kỳ: tiền thu theo ngày thanh toán, chi theo ngày chi.
+// Lọc theo ngày trong kỳ (không chỉ theo tháng) để tháng đầu/cuối lệch kỳ không bị cộng dư.
+export function monthlyFlow(p: Period, orders: OrderLike[], expenses: ExpenseLike[]) {
+  const months: string[] = [];
+  for (let m = p.from.slice(0, 7); m <= p.to.slice(0, 7); ) {
+    months.push(m);
+    const [y, mo] = m.split('-').map(Number);
+    m = mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, '0')}`;
+  }
+  const idx = new Map(months.map((m, i) => [m, i]));
+  const cashIn = months.map(() => 0);
+  const expense = months.map(() => 0);
+  for (const o of orders)
+    for (const x of o.status === 'cancelled' ? [] : o.payments) {
+      const i = idx.get(x.date.slice(0, 7));
+      if (i !== undefined && inPeriod(x.date, p)) cashIn[i] += x.amount;
+    }
+  for (const e of expenses) {
+    const i = idx.get(e.date.slice(0, 7));
+    if (i !== undefined && inPeriod(e.date, p)) expense[i] += e.total;
+  }
+  return { months, cashIn, expense };
+}
+
 export function familyBalance(entries: { kind: 'lend' | 'collect' | 'repay'; amount: number }[]) {
   return sum(entries.map((e) => (e.kind === 'repay' ? -e.amount : e.amount)));
 }

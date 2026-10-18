@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   orderTotals, customerDebt, allocateFifo, stockByVariety, periodReport,
-  monthlySales, familyBalance, expenseDue, lastDiscountPct, customerTotalDebt, allCustomerDebt, type OrderLike,
+  monthlySales, monthlyFlow, familyBalance, expenseDue, lastDiscountPct, customerTotalDebt, allCustomerDebt, type OrderLike,
 } from './calc';
 
 const o = (p: Partial<OrderLike> & { id: number }): OrderLike => ({
@@ -129,5 +129,17 @@ describe('khác', () => {
     ];
     expect(lastDiscountPct(orders, 1)).toBe(10);
     expect(lastDiscountPct(orders, 99)).toBe(0);
+  });
+});
+
+describe('monthlyFlow', () => {
+  it('cộng tiền thu/chi theo tháng, đúng kỳ, bỏ đơn đã hủy', () => {
+    const orders = [
+      o({ id: 1, payments: [{ date: '2026-01-31', amount: 100 }, { date: '2026-02-10', amount: 50 }] }),
+      o({ id: 2, status: 'cancelled', payments: [{ date: '2026-02-11', amount: 999 }] }),
+    ];
+    const expenses = [{ category: 'labor' as const, date: '2026-02-20', total: 30, payments: [] }];
+    const r = monthlyFlow({ from: '2026-01-31', to: '2026-03-01' }, orders, expenses);
+    expect(r).toEqual({ months: ['2026-01', '2026-02', '2026-03'], cashIn: [100, 50, 0], expense: [0, 30, 0] });
   });
 });
