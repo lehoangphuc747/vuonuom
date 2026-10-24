@@ -28,7 +28,7 @@ const v: OrderInput = input ?? {
 const matched = !v.newCustomer && v.customerId ? customers.find((c) => c.id === v.customerId) ?? null : null;
 const hint = v.newCustomer ? 'Khách mới — sẽ được lưu vào danh sách' : matched ? 'Khách cũ' : 'Khách lẻ';
 const hintCls = v.newCustomer ? 'text-green' : matched ? 'text-black' : 'text-label2';
-const openingValue = v.newCustomer ? (v.opening ? vnd(v.opening) : '') : matched ? vnd(matched.debt) : '0';
+const debtNow = matched ? matched.debt : 0;
 const json = (x: unknown) => JSON.stringify(x).replace(/</g, '\\u003c');
 const walkIn = v.customerId === null && !v.newCustomer;
 ---
@@ -52,10 +52,17 @@ const walkIn = v.customerId === null && !v.newCustomer;
       <div class="fld"><span class="label">Địa chỉ</span><input class="input" name="ship_address" id="ship_address" value={v.shipAddress} /></div>
     </div>
     <div class="grid content-start gap-2">
-      <div class="fld"><span class="label">Công nợ cũ</span>
-        <input class="input money" name="opening" id="opening" inputmode="numeric" readonly={!v.newCustomer} value={openingValue} placeholder="Nhập nợ cũ nếu có" />
-        <a id="opening-link" class="hidden pt-0.5 text-sm font-bold text-brand-olive underline" href="#">Ghi thêm nợ cũ</a>
+      <div class="fld"><span class="label">{isEdit ? 'Công nợ khách' : 'Nợ hiện tại'}</span>
+        <div>
+          <input class="input money" id="debt-now" readonly value={vnd(debtNow)} />
+          <a id="opening-link" class="hidden pt-0.5 text-sm font-bold text-brand-olive underline" href="#">Xem sổ nợ của khách →</a>
+        </div>
       </div>
+      {!isEdit && (
+        <div class="fld"><span class="label">Ghi thêm nợ cũ</span>
+          <input class="input money" name="opening" id="opening" inputmode="numeric" readonly={walkIn} value={v.opening ? vnd(v.opening) : ''} placeholder="Nợ chưa có trong hệ thống" />
+        </div>
+      )}
       <div class="fld"><span class="label">Giảm giá</span>
         <div class="flex items-center gap-2">
           <input class="input" name="discount_value" id="discount_value" inputmode="decimal" value={v.discountValue} />
@@ -63,6 +70,11 @@ const walkIn = v.customerId === null && !v.newCustomer;
         </div>
       </div>
       <div class="fld"><span class="label">Ghi chú</span><input class="input" name="note" value={v.note} /></div>
+      {!isEdit && (
+        <div class="fld"><span class="label">Tổng nợ sau đơn</span>
+          <input class="input money font-bold" id="debt-after" readonly value="0" aria-label="Tổng nợ của khách sau đơn này" />
+        </div>
+      )}
       <div class="fld"><span class="label">Phương thức giao</span>
         <div class="flex flex-wrap items-center gap-x-6 gap-y-1 text-base font-bold md:text-lg">
           <label class="flex items-center gap-2"><input type="radio" name="delivery_method" value="ship" checked={v.deliveryMethod === 'ship'} /> Giao tận nơi</label>
@@ -140,6 +152,7 @@ const walkIn = v.customerId === null && !v.newCustomer;
 <script type="application/json" id="items-data" set:html={json(v.items)} />
 
 <script>
+  import { toQty, fmtQty } from '../lib/format';
   type Item = { varietyId: number; qty: number; unit: string; price: number };
   const $ = <T extends Element = HTMLInputElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
   const data = <T,>(id: string) => JSON.parse($(id).textContent!) as T;
@@ -149,7 +162,7 @@ const walkIn = v.customerId === null && !v.newCustomer;
   const vname = new Map(varieties.map((x) => [x.id, x.name]));
   const fmt = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   const int = (s: string) => Number(s.replace(/[^\d-]/g, '')) || 0;
-  const qty = (s: string) => Number(s.replace(',', '.')) || 0;
+  const qty = toQty;
   const norm = (s: string) => s.trim().toLowerCase();
 
   const form = $<HTMLFormElement>('#order-form');
@@ -158,7 +171,10 @@ const walkIn = v.customerId === null && !v.newCustomer;
   const eVar = $<HTMLSelectElement>('#e-variety'), eQty = $('#e-qty'), eUnit = $('#e-unit'), ePrice = $('#e-price');
   const addBtn = $<HTMLButtonElement>('#add-item');
   const nameEl = $('#customer_name'), idEl = $('#customer_id'), hintEl = $('#customer-hint');
-  const openingEl = $('#opening'), discountEl = $('#discount_value'), phoneEl = $('#ship_phone'), addrEl = $('#ship_address');
+  const openingEl = ($('#opening') ?? document.createElement('input')) as HTMLInputElement;
+  const debtNowEl = $('#debt-now');
+  const debtAfterEl = ($('#debt-after') ?? document.createElement('input')) as HTMLInputElement;
+  const discountEl = $('#discount_value'), phoneEl = $('#ship_phone'), addrEl = $('#ship_address');
   const openingLink = $<HTMLAnchorElement>('#opening-link');
   const stockEl = $('#stock-hint');
   const preorderBtn = document.querySelector<HTMLButtonElement>('#preorder-btn');
@@ -175,13 +191,13 @@ const walkIn = v.customerId === null && !v.newCustomer;
     const cell = (text: string, cls = '') => { const c = tr.insertCell(); c.textContent = text; c.className = cls; return c; };
     cell('', 'stt text-center');
     cell(vname.get(it.varietyId) ?? '?');
-    cell(String(it.qty), 'text-right');
+    cell(fmtQty(it.qty), 'text-right');
     cell(it.unit);
     cell(fmt(it.price), 'text-right tabular-nums');
     cell(fmt(Math.round(it.qty * it.price)), 'text-right font-bold tabular-nums');
     const last = tr.insertCell();
     const x = document.createElement('button');
-    x.type = 'button'; x.className = 'remove border border-xl-line bg-xl-pink px-2 text-sm font-bold'; x.textContent = '✕'; x.setAttribute('aria-label', 'Xóa dòng');
+    x.type = 'button'; x.className = 'remove btn-sm bg-xl-pink '; x.textContent = '✕'; x.setAttribute('aria-label', 'Xóa dòng');
     last.append(x);
     for (const [k, val] of [['variety_id', it.varietyId], ['qty', it.qty], ['unit', it.unit], ['price', it.price]] as const) {
       const h = document.createElement('input');
@@ -207,6 +223,10 @@ const walkIn = v.customerId === null && !v.newCustomer;
       due.textContent = fmt(rest);
       due.classList.toggle('text-red', rest > 0);
     }
+    // Nợ hiện tại + nợ cũ ghi thêm + phần còn lại của đơn này = tổng khách còn nợ sau khi lưu.
+    const rest2 = payable - (dep ? int(dep.value) : 0);
+    debtAfterEl.value = fmt(int(debtNowEl.value) + int(openingEl.value) + rest2);
+    debtAfterEl.classList.toggle('text-red', int(debtAfterEl.value) > 0);
   }
 
   function resetEntry() {
@@ -274,8 +294,8 @@ const walkIn = v.customerId === null && !v.newCustomer;
     if (c) {
       idEl.value = String(c.id);
       setHint('Khách cũ', 'text-black');
-      openingEl.readOnly = true;
-      openingEl.value = fmt(c.debt);
+      openingEl.readOnly = false;
+      debtNowEl.value = fmt(c.debt);
       openingLink.href = `/khach-hang/${c.id}#so-ghi-no`;
       openingLink.classList.remove('hidden');
       if (fill) {
@@ -288,18 +308,20 @@ const walkIn = v.customerId === null && !v.newCustomer;
       idEl.value = '';
       setHint('Khách mới — sẽ được lưu vào danh sách', 'text-green');
       openingEl.readOnly = false;
+      debtNowEl.value = '0';
       openingLink.classList.add('hidden');
-      if (fill) openingEl.value = '';
       lastFilled = { phone: '', address: '' };
     } else {
       idEl.value = '';
       setHint('Khách lẻ', 'text-label2');
       openingEl.readOnly = true;
-      openingEl.value = '0';
+      openingEl.value = '';
+      debtNowEl.value = '0';
       openingLink.classList.add('hidden');
       lastFilled = { phone: '', address: '' };
     }
     updatePreorder();
+    recalc();
   }
 
   addBtn.addEventListener('click', commitEntry);
@@ -317,7 +339,7 @@ const walkIn = v.customerId === null && !v.newCustomer;
     }
     const it = itemOf(tr);
     editing = tr;
-    eVar.value = String(it.varietyId); eQty.value = String(it.qty); eUnit.value = it.unit; ePrice.value = it.price ? fmt(it.price) : '';
+    eVar.value = String(it.varietyId); eQty.value = fmtQty(it.qty); eUnit.value = it.unit; ePrice.value = it.price ? fmt(it.price) : '';
     addBtn.textContent = 'Cập nhật';
     updateStock();
     eQty.focus();

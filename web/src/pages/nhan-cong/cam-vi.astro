@@ -5,7 +5,7 @@ import { db } from '../../lib/db';
 import * as s from '../../db/schema';
 import { asc, eq, sql } from 'drizzle-orm';
 import { loadExpenses, loadOrders } from '../../lib/queries';
-import { setPaid, isPaid, thienFromVi } from '../../lib/expenses';
+import { setPaid, isPaid, thienFromVi, syncPaid } from '../../lib/expenses';
 import { stockByVariety, sum } from '../../lib/calc';
 import { dmy, today, toInt, toQty, vnd } from '../../lib/format';
 
@@ -68,6 +68,26 @@ if (Astro.request.method === 'POST') {
       if (paid && !wasPaid) await setPaid(d, id, true);
       return Astro.redirect(`/nhan-cong/cam-vi?from=${from}&to=${to}`);
     }
+  } else if (a === 'bulk') {
+    const all = await loadExpenses(d);
+    const rows = f.getAll('ids').map((x) => toInt(x)).map((id) => all.find((e) => e.id === id)).filter((e): e is NonNullable<typeof e> => !!e);
+    const upd = rows.map((old) => {
+      const k = (n: string) => str(`${n}_${old.id}`);
+      const trays = toQty(k('qty'));
+      const price = toInt(k('price'));
+      return { old, date: k('date') || d0, varietyId: toInt(k('variety')), trays, price, total: Math.round(trays * price), note: k('note'), paid: !!k('paid') };
+    });
+    const bad = upd.find((u) => !u.varietyId || u.trays <= 0 || u.price < 0);
+    if (bad) error = `Dòng ${dmy(bad.old.date)}: chọn loại giống, số lượng (Vỉ) lớn hơn 0 và đơn giá không âm.`;
+    else {
+      const stmts: any[] = upd.flatMap((u) => [
+        d.update(s.expenses).set({ date: u.date, qty: u.trays, price: u.price, total: u.total, note: u.note, updatedAt: sql`(datetime('now'))` }).where(eq(s.expenses.id, u.old.id)),
+        d.update(s.stockMoves).set({ date: u.date, varietyId: u.varietyId, qty: thienFromVi(u.trays) }).where(eq(s.stockMoves.expenseId, u.old.id)),
+      ]);
+      if (stmts.length) await d.batch(stmts as [any, ...any[]]);
+      for (const u of upd) await syncPaid(d, u.old.id, u.total, u.paid, isPaid(u.old));
+      return Astro.redirect(`/nhan-cong/cam-vi?from=${from}&to=${to}`);
+    }
   } else if (a === 'toggle-paid') {
     const id = toInt(str('id'));
     const e = (await loadExpenses(d)).find((x) => x.id === id);
@@ -113,61 +133,68 @@ const rowsData = [
         <div><span class="block text-base font-bold">Đến ngày</span><DateInput name="to" value={to} /></div>
         <button class="btn btn-orange">Tìm kiếm</button>
       <div class="ml-auto flex gap-2">
+        <button type="button" id="bulk-start" class="btn btn-yellow">Sửa bảng</button>
+        <span id="bulk-bar" hidden class="contents">
+          <button type="submit" form="bulk-form" class="btn btn-cyan">Lưu tất cả</button>
+          <button type="button" id="bulk-cancel" class="btn btn-pink">Hủy</button>
+        </span>
         <button type="button" id="open-add" class="btn btn-green">Thêm mới</button>
         <button type="button" id="export" class="btn btn-cyan">Xuất File</button>
       </div>
     </form>
 
-    <div class="card shrink-0 grid gap-2 sm:grid-cols-3">
+    <div class="card shrink-0 grid grid-cols-2 gap-2 sm:grid-cols-3">
       <div><div class="text-base font-bold">Tổng tiền công cắm vỉ</div><input class="input" readonly value={`${vnd(totMoney)} VNĐ`} /></div>
       <div><div class="text-base font-bold">Tổng cây tồn kho (Thiên)</div><input class="input" readonly value={String(onHand)} /></div>
-      <div><div class="text-base font-bold">Tổng số lượng cây đã cắm (Thiên)</div><input class="input" readonly value={String(totThien)} /></div>
+      <div class="col-span-2 sm:col-span-1"><div class="text-base font-bold">Tổng số lượng cây đã cắm (Thiên)</div><input class="input" readonly value={String(totThien)} /></div>
     </div>
 
     <div class="rounded-xl border border-xl-line bg-white overflow-auto desk:min-h-0 desk:flex-1">
       <table class="tbl">
         <thead><tr>
-          <th>Ngày</th><th class="text-right">Số lượng (Vỉ)</th><th class="text-right">Đơn giá (VNĐ/Vỉ)</th>
+          <th>Ngày</th><th>Loại giống</th><th class="text-right">Số lượng (Vỉ)</th><th class="text-right">Đơn giá (VNĐ/Vỉ)</th>
           <th class="text-right">Thành tiền</th><th class="text-right">Số lượng (Thiên)</th><th>Trạng thái thanh toán</th>
           <th>Ghi chú</th><th class="w-20"></th>
         </tr></thead>
         <tbody>
           {list.map((e) => (
-            <tr>
-              <td>{dmy(e.date)}</td>
-              <td class="text-right tabular-nums">{e.qty ?? ''}</td>
-              <td class="text-right tabular-nums">{e.price != null ? vnd(e.price) : ''}</td>
+            <tr data-id={e.id}>
+              <td data-f="date" data-t="date" data-v={e.date}>{dmy(e.date)}</td>
+              <td data-f="variety" data-t="select" data-v={varietyByExpense.get(e.id) ?? ''} data-opts={JSON.stringify(varieties.map((x) => [x.id, x.name]))}>{varieties.find((x) => x.id === varietyByExpense.get(e.id))?.name ?? ''}</td>
+              <td class="text-right tabular-nums" data-f="qty" data-t="num" data-v={e.qty ?? ''}>{e.qty ?? ''}</td>
+              <td class="text-right tabular-nums" data-f="price" data-t="money" data-v={e.price ?? 0}>{e.price != null ? vnd(e.price) : ''}</td>
               <td class="text-right font-bold tabular-nums">{vnd(e.total)}</td>
               <td class="text-right tabular-nums">{thienByExpense.has(e.id) ? thienByExpense.get(e.id) : ''}</td>
-              <td>
+              <td data-f="paid" data-t="toggle" data-v={isPaid(e) ? '1' : ''}>
                 <form method="post">
                   <input type="hidden" name="_action" value="toggle-paid" />
                   <input type="hidden" name="id" value={e.id} />
-                  <button class:list={['border border-xl-line px-2 text-sm font-bold', isPaid(e) ? 'bg-xl-green' : 'bg-xl-pink']}>
+                  <button class:list={['btn-sm', isPaid(e) ? 'bg-xl-green' : 'bg-xl-pink']}>
                     {isPaid(e) ? 'Đã thanh toán' : 'Chưa thanh toán'}
                   </button>
                 </form>
               </td>
-              <td>{e.note}</td>
-              <td class="whitespace-nowrap">
-                <button type="button" class="edit-row border border-xl-line bg-xl-yellow px-2 text-sm font-bold"
+              <td data-f="note" data-v={e.note}>{e.note}</td>
+              <td class="act whitespace-nowrap">
+                <button type="button" class="edit-row btn-sm bg-xl-yellow "
                   data-id={e.id} data-date={e.date} data-variety={varietyByExpense.get(e.id) ?? ''} data-qty={e.qty ?? ''}
                   data-price={e.price ?? 0} data-note={e.note} data-paid={isPaid(e) ? '1' : ''}>Sửa</button>
                 <form method="post" class="inline" onsubmit="return confirm('Xóa dòng này?')">
                   <input type="hidden" name="_action" value="delete" />
                   <input type="hidden" name="id" value={e.id} />
-                  <button class="border border-xl-line bg-xl-pink px-2 text-sm font-bold">Xóa</button>
+                  <button class="btn-sm bg-xl-pink ">Xóa</button>
                 </form>
               </td>
             </tr>
           ))}
-          {list.length === 0 && <tr><td colspan="8" class="text-label2">Không có dòng nào trong kỳ.</td></tr>}
+          {list.length === 0 && <tr><td colspan="9" class="text-label2">Không có dòng nào trong kỳ.</td></tr>}
         </tbody>
       </table>
     </div>
   </div>
 
-  <dialog id="add" class="w-[min(94vw,40rem)] rounded-xl border border-xl-line bg-white p-3">
+  <form id="bulk-form" method="post" hidden><input type="hidden" name="_action" value="bulk" /></form>
+  <dialog id="add" class="m-auto w-[min(94vw,40rem)] rounded-xl border border-xl-line bg-white p-3">
     <form method="post" class="grid gap-2 sm:grid-cols-2" id="add-form">
       <input type="hidden" name="_action" id="f-action" value="save" />
       <input type="hidden" name="id" id="f-id" value="" />
@@ -184,7 +211,7 @@ const rowsData = [
       <label><span class="block text-base font-bold">Thành tiền</span><input class="input" id="f-total" readonly value="0" /></label>
       <label><span class="block text-base font-bold">Số lượng cây (Thiên) = Vỉ / 5</span><input class="input" id="f-thien" readonly value="0" /></label>
       <label class="flex w-fit cursor-pointer items-center gap-2 border border-xl-line bg-xl-bg px-3 py-2 text-base font-bold sm:col-span-2">
-        <input type="checkbox" name="paid" id="f-paid" value="1" class="size-5 cursor-pointer accent-accent" /> Đã thanh toán
+        <input type="checkbox" name="paid" id="f-paid" value="1" /> Đã thanh toán
       </label>
       <label class="sm:col-span-2"><span class="block text-base font-bold">Ghi chú</span><input class="input" name="note" /></label>
       <div class="flex justify-end gap-2 sm:col-span-2">
@@ -197,11 +224,14 @@ const rowsData = [
   <script type="application/json" id="rows-data" set:html={json(rowsData)} />
   <script is:inline defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script>
+    import { initBulkEdit } from '../../lib/bulkEdit';
+    import { toQty, fmtQty } from '../../lib/format';
+    initBulkEdit();
     const dlg = document.querySelector('#add') as HTMLDialogElement;
     const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
     const fmt = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
     const int = (s: string) => Number(s.replace(/[^\d-]/g, '')) || 0;
-    const qty = (s: string) => Number(s.replace(',', '.')) || 0;
+    const qty = toQty;
     const totalEl = $<HTMLInputElement>('#f-total');
     const thienEl = $<HTMLInputElement>('#f-thien');
     const recompute = () => {
@@ -240,7 +270,7 @@ const rowsData = [
       $('#f-title').textContent = 'Sửa công cắm vỉ';
       setDate(ds.date!);
       $<HTMLSelectElement>('#f-variety').value = ds.variety ?? '';
-      $<HTMLInputElement>('#f-qty').value = ds.qty ?? '';
+      $<HTMLInputElement>('#f-qty').value = ds.qty ? fmtQty(ds.qty) : '';
       $<HTMLInputElement>('#f-price').value = fmt(Number(ds.price));
       $<HTMLInputElement>('#f-paid').checked = !!ds.paid;
       $<HTMLInputElement>('input[name=note]').value = ds.note ?? '';

@@ -40,8 +40,14 @@
 @layer components {
   .label { @apply mb-1 block text-base font-bold text-black md:text-lg; }
   .input { @apply min-h-11 w-full rounded-lg border border-xl-line bg-white px-3 text-base font-semibold text-label outline-none focus:border-brand-olive focus:ring-2 focus:ring-brand-olive/30 md:text-lg; }
+  select.input { @apply cursor-pointer appearance-none bg-[length:1rem] bg-[right_0.75rem_center] bg-no-repeat pr-9; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%236b4226' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 7.5 5 5 5-5'/%3E%3C/svg%3E"); }
   .input[readonly] { @apply bg-xl-bg; }
   .btn { @apply inline-flex min-h-12 select-none items-center justify-center gap-2 rounded-lg border border-xl-line bg-white px-4 text-base font-bold text-label shadow-sm hover:brightness-95 active:translate-y-px active:shadow-none disabled:opacity-40 md:text-lg; }
+.btn-sm { @apply cursor-pointer rounded-md border border-xl-line px-2 py-0.5 text-sm font-bold text-label shadow-sm hover:brightness-95 disabled:opacity-40; }
+  .col-resizer { @apply absolute top-0 right-0 z-[2] h-full w-2 cursor-col-resize touch-none select-none transition-colors hover:bg-brand-olive/40; }
+  .col-resizer.active { @apply bg-brand-olive/60; }
+  .tbl[data-resizable] th { @apply overflow-hidden text-ellipsis; }
+  .editing .act { @apply invisible; }
   .btn-green { @apply bg-xl-green; }
   .btn-cyan { @apply bg-xl-cyan; }
   .btn-yellow { @apply bg-xl-yellow; }
@@ -52,10 +58,18 @@
   .btn-orange { @apply bg-xl-orange; }
   .btn-primary { @apply bg-xl-cyan; }
   .btn-danger { @apply bg-xl-pink; }
+  /* Ô tick → công tắc gạt (toggle switch) */
+  input[type='checkbox'] { @apply relative inline-block h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-xl-line align-middle transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-olive; }
+  input[type='checkbox']::before { content: ''; @apply absolute top-[3px] left-[3px] size-[18px] rounded-full bg-white shadow transition-transform duration-200; }
+  input[type='checkbox']:checked { @apply bg-brand-olive; }
+  input[type='checkbox']:checked::before { @apply translate-x-5; }
+  input[type='checkbox']:disabled { @apply cursor-not-allowed opacity-50; }
   .card { @apply rounded-xl border border-xl-line bg-white p-3 shadow-sm; }
   .tbl { @apply w-full border-collapse bg-white text-sm md:text-base; }
   .tbl th { @apply sticky top-0 z-[1] border-b-2 border-brand-olive/50 bg-[#eef3e2] text-brand-brown px-2 py-1.5 text-left font-bold whitespace-nowrap; }
   .tbl td { @apply border-b border-sep px-2 py-1.5 align-top; }
+  /* đường kẻ dọc giữa các cột cho dễ nhìn */
+  .tbl th:not(:last-child), .tbl td:not(:last-child) { @apply border-r border-xl-line; }
   .tbl tbody tr[data-href], .tbl tbody tr.clickable { @apply cursor-pointer hover:bg-brand-peach/60; }
   .err { @apply rounded-lg border-2 border-red bg-[#fdecea] p-2 font-bold text-red; }
   .ok { @apply rounded-lg border-2 border-green bg-[#eaf4e3] p-2 font-bold text-green; }

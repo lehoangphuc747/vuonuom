@@ -56,8 +56,8 @@ const [cfg, vs] = await Promise.all([loadSettings(d), d.select().from(s.varietie
               <input type="hidden" name="_action" value="edit-variety" /><input type="hidden" name="id" value={v.id} />
               <input class="input" name="name" value={v.name} required />
               <input class="input" name="unit" value={v.unit} />
-              <input class="input" name="price" inputmode="numeric" value={vnd(v.defaultPrice)} />
-              <label class="text-sm"><input type="checkbox" name="active" checked={v.active} /> Đang bán</label>
+              <input class="input money" name="price" inputmode="numeric" value={vnd(v.defaultPrice)} />
+              <label class="flex cursor-pointer items-center gap-2 whitespace-nowrap text-sm"><input type="checkbox" name="active" checked={v.active} /> Đang bán</label>
               <span class="flex gap-1"><button class="btn btn-cyan">Lưu</button>
                 <button class="btn btn-pink" name="_action" value="delete-variety" formnovalidate onclick="return confirm('Xóa loại giống này?')">Xóa</button></span>
             </form>
@@ -69,7 +69,7 @@ const [cfg, vs] = await Promise.all([loadSettings(d), d.select().from(s.varietie
       <input type="hidden" name="_action" value="add-variety" />
       <input class="input" name="name" placeholder="Tên loại giống mới" required />
       <input class="input" name="unit" placeholder="ĐVT (Thiên)" />
-      <input class="input" name="price" inputmode="numeric" placeholder="Giá mặc định" />
+      <input class="input money" name="price" inputmode="numeric" placeholder="Giá mặc định" />
       <button class="btn btn-cyan">Thêm</button>
     </form>
   </section>

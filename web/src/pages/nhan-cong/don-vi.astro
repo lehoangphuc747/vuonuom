@@ -5,7 +5,7 @@ import { db } from '../../lib/db';
 import * as s from '../../db/schema';
 import { eq, sql } from 'drizzle-orm';
 import { loadExpenses } from '../../lib/queries';
-import { setPaid, isPaid } from '../../lib/expenses';
+import { setPaid, isPaid, syncPaid } from '../../lib/expenses';
 import { sum } from '../../lib/calc';
 import { dmy, today, toInt, vnd } from '../../lib/format';
 
@@ -33,6 +33,34 @@ if (Astro.request.method === 'POST') {
       ];
       if (str('paid')) stmts.push(d.insert(s.expensePayments).values({ expenseId: maxId, date, amount: total }));
       await d.batch(stmts as [any, ...any[]]);
+      return Astro.redirect(`/nhan-cong/don-vi?from=${from}&to=${to}`);
+    }
+  } else if (a === 'update') {
+    const id = toInt(str('id'));
+    const date = str('date') || d0;
+    const item = str('item');
+    const total = toInt(str('total'));
+    const old = (await loadExpenses(d)).find((x) => x.id === id);
+    if (!old) error = 'Không tìm thấy dòng cần sửa.';
+    else if (!item) error = 'Nhập hạng mục chính.';
+    else if (total <= 0) error = 'Tổng số tiền phải lớn hơn 0.';
+    else {
+      await d.update(s.expenses).set({ date, item, total, note: str('note'), updatedAt: sql`(datetime('now'))` }).where(eq(s.expenses.id, id));
+      await syncPaid(d, id, total, !!str('paid'), isPaid(old));
+      return Astro.redirect(`/nhan-cong/don-vi?from=${from}&to=${to}`);
+    }
+  } else if (a === 'bulk') {
+    const all = await loadExpenses(d);
+    const rows = f.getAll('ids').map((x) => toInt(x)).map((id) => all.find((e) => e.id === id)).filter((e): e is NonNullable<typeof e> => !!e);
+    const upd = rows.map((old) => {
+      const k = (n: string) => str(`${n}_${old.id}`);
+      return { old, date: k('date') || d0, item: k('item'), total: toInt(k('total')), note: k('note'), paid: !!k('paid') };
+    });
+    const bad = upd.find((u) => !u.item || u.total <= 0);
+    if (bad) error = `Dòng ${dmy(bad.old.date)} – ${bad.old.item || '(trống)'}: nhập hạng mục và số tiền lớn hơn 0.`;
+    else {
+      if (upd.length) await d.batch(upd.map((u) => d.update(s.expenses).set({ date: u.date, item: u.item, total: u.total, note: u.note, updatedAt: sql`(datetime('now'))` }).where(eq(s.expenses.id, u.old.id))) as [any, ...any[]]);
+      for (const u of upd) await syncPaid(d, u.old.id, u.total, u.paid, isPaid(u.old));
       return Astro.redirect(`/nhan-cong/don-vi?from=${from}&to=${to}`);
     }
   } else if (a === 'toggle-paid') {
@@ -70,6 +98,11 @@ const rowsData = [
         <div><span class="block text-base font-bold">Đến ngày</span><DateInput name="to" value={to} /></div>
         <button class="btn btn-orange">Tìm kiếm</button>
       <div class="ml-auto flex gap-2">
+        <button type="button" id="bulk-start" class="btn btn-yellow">Sửa bảng</button>
+        <span id="bulk-bar" hidden class="contents">
+          <button type="submit" form="bulk-form" class="btn btn-cyan">Lưu tất cả</button>
+          <button type="button" id="bulk-cancel" class="btn btn-pink">Hủy</button>
+        </span>
         <button type="button" id="open-add" class="btn btn-green">Thêm mới</button>
         <button type="button" id="export" class="btn btn-cyan">Xuất File</button>
       </div>
@@ -88,25 +121,27 @@ const rowsData = [
         </tr></thead>
         <tbody>
           {list.map((e) => (
-            <tr>
-              <td>{dmy(e.date)}</td>
-              <td>{e.item}</td>
-              <td class="text-right font-bold tabular-nums">{vnd(e.total)}</td>
-              <td>
+            <tr data-id={e.id}>
+              <td data-f="date" data-t="date" data-v={e.date}>{dmy(e.date)}</td>
+              <td data-f="item" data-v={e.item}>{e.item}</td>
+              <td class="text-right font-bold tabular-nums" data-f="total" data-t="money" data-v={e.total}>{vnd(e.total)}</td>
+              <td data-f="paid" data-t="toggle" data-v={isPaid(e) ? '1' : ''}>
                 <form method="post">
                   <input type="hidden" name="_action" value="toggle-paid" />
                   <input type="hidden" name="id" value={e.id} />
-                  <button class:list={['border border-xl-line px-2 text-sm font-bold', isPaid(e) ? 'bg-xl-green' : 'bg-xl-pink']}>
+                  <button class:list={['btn-sm', isPaid(e) ? 'bg-xl-green' : 'bg-xl-pink']}>
                     {isPaid(e) ? 'Đã thanh toán' : 'Chưa thanh toán'}
                   </button>
                 </form>
               </td>
-              <td>{e.note}</td>
-              <td>
-                <form method="post" onsubmit="return confirm('Xóa dòng này?')">
+              <td data-f="note" data-v={e.note}>{e.note}</td>
+              <td class="act whitespace-nowrap">
+                <button type="button" class="edit-row btn-sm bg-xl-yellow "
+                  data-id={e.id} data-date={e.date} data-item={e.item} data-total={e.total} data-note={e.note} data-paid={isPaid(e) ? '1' : ''}>Sửa</button>
+                <form method="post" class="inline" onsubmit="return confirm('Xóa dòng này?')">
                   <input type="hidden" name="_action" value="delete" />
                   <input type="hidden" name="id" value={e.id} />
-                  <button class="border border-xl-line bg-xl-pink px-2 text-sm font-bold">Xóa</button>
+                  <button class="btn-sm bg-xl-pink ">Xóa</button>
                 </form>
               </td>
             </tr>
@@ -117,15 +152,18 @@ const rowsData = [
     </div>
   </div>
 
-  <dialog id="add" class="w-[min(94vw,36rem)] rounded-xl border border-xl-line bg-white p-3">
-    <form method="post" class="grid gap-2">
-      <input type="hidden" name="_action" value="save" />
+  <form id="bulk-form" method="post" hidden><input type="hidden" name="_action" value="bulk" /></form>
+  <dialog id="add" class="m-auto w-[min(94vw,36rem)] rounded-xl border border-xl-line bg-white p-3">
+    <form method="post" class="grid gap-2" id="add-form">
+      <input type="hidden" name="_action" id="f-action" value="save" />
+      <input type="hidden" name="id" id="f-id" value="" />
+      <div class="text-lg font-bold" id="f-title">Thêm mới công dọn vỉ</div>
       <div><span class="block text-base font-bold">Ngày</span><DateInput name="date" value={d0} /></div>
       <label><span class="block text-base font-bold">Hạng mục chính</span>
         <input class="input" name="item" list="item-list" autocomplete="off" />
       </label>
       <label><span class="block text-base font-bold">Tổng số tiền</span><input class="input money" name="total" inputmode="numeric" /></label>
-      <label class="flex items-center gap-2"><input type="checkbox" name="paid" value="1" /> Đã thanh toán</label>
+      <label class="flex cursor-pointer items-center gap-2 text-base font-bold"><input type="checkbox" name="paid" id="f-paid" value="1" /> Đã thanh toán</label>
       <label><span class="block text-base font-bold">Ghi chú</span><input class="input" name="note" /></label>
       <div class="flex justify-end gap-2">
         <button type="button" id="cancel-add" class="btn btn-yellow">Hủy</button>
@@ -141,8 +179,27 @@ const rowsData = [
   <script type="application/json" id="rows-data" set:html={json(rowsData)} />
   <script is:inline defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script>
+    import { initBulkEdit } from '../../lib/bulkEdit';
+    initBulkEdit();
     const dlg = document.querySelector('#add') as HTMLDialogElement;
-    document.querySelector('#open-add')!.addEventListener('click', () => dlg.showModal());
+    const form = document.querySelector('#add-form') as HTMLFormElement;
+    const q = <T extends HTMLElement>(sel: string) => form.querySelector(sel) as T;
+    // form.reset() không đụng tới chữ ngày của DateInput, nên đặt lại bằng event "datevalue".
+    const setDate = (iso: string) => q<HTMLInputElement>('input[name=date]').dispatchEvent(new CustomEvent('datevalue', { detail: iso }));
+    const openForm = (mode: 'save' | 'update', ds: DOMStringMap = {}) => {
+      form.reset();
+      q<HTMLInputElement>('#f-action').value = mode;
+      q<HTMLInputElement>('#f-id').value = ds.id ?? '';
+      q('#f-title').textContent = mode === 'save' ? 'Thêm mới công dọn vỉ' : 'Sửa công dọn vỉ';
+      setDate(ds.date ?? q<HTMLInputElement>('input[name=date]').defaultValue);
+      q<HTMLInputElement>('input[name=item]').value = ds.item ?? '';
+      q<HTMLInputElement>('input[name=total]').value = ds.total ? String(Math.round(Number(ds.total))).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '';
+      q<HTMLInputElement>('#f-paid').checked = !!ds.paid;
+      q<HTMLInputElement>('input[name=note]').value = ds.note ?? '';
+      dlg.showModal();
+    };
+    document.querySelector('#open-add')!.addEventListener('click', () => openForm('save'));
+    document.querySelectorAll<HTMLButtonElement>('.edit-row').forEach((b) => b.addEventListener('click', () => openForm('update', b.dataset)));
     document.querySelector('#cancel-add')!.addEventListener('click', () => dlg.close());
     dlg.addEventListener('input', (e) => {
       const t = e.target as HTMLInputElement;

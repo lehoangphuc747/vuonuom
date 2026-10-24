@@ -5,7 +5,7 @@ import { db } from '../lib/db';
 import * as s from '../db/schema';
 import { eq, sql } from 'drizzle-orm';
 import { loadExpenses } from '../lib/queries';
-import { setPaid, isPaid } from '../lib/expenses';
+import { setPaid, isPaid, syncPaid } from '../lib/expenses';
 import { sum } from '../lib/calc';
 import { dmy, today, toInt, toQty, vnd } from '../lib/format';
 
@@ -31,6 +31,39 @@ if (Astro.request.method === 'POST') {
       }).returning({ id: s.expenses.id });
       // Dòng vật tư mới thêm mặc định Đã thanh toán.
       await d.insert(s.expensePayments).values({ expenseId: e.id, date, amount: total });
+      return Astro.redirect('/vat-tu');
+    }
+  } else if (a === 'update') {
+    const id = toInt(str('id'));
+    const date = str('date') || d0;
+    const item = str('item');
+    const qty = str('qty') ? toQty(str('qty')) : null;
+    const price = str('price') ? toInt(str('price')) : null;
+    const total = qty !== null && price !== null ? Math.round(qty * price) : toInt(str('total'));
+    const old = (await loadExpenses(d)).find((x) => x.id === id);
+    if (!old) error = 'Không tìm thấy dòng cần sửa.';
+    else if (!item) error = 'Nhập tên vật tư.';
+    else if (total <= 0) error = 'Nhập số lượng và đơn giá (thành tiền phải lớn hơn 0).';
+    else {
+      await d.update(s.expenses).set({ date, item, qty, unit: str('unit'), price, total, note: str('note'), updatedAt: sql`(datetime('now'))` }).where(eq(s.expenses.id, id));
+      await syncPaid(d, id, total, isPaid(old), isPaid(old));
+      return Astro.redirect('/vat-tu');
+    }
+  } else if (a === 'bulk') {
+    const all = await loadExpenses(d);
+    const rows = f.getAll('ids').map((x) => toInt(x)).map((id) => all.find((e) => e.id === id)).filter((e): e is NonNullable<typeof e> => !!e);
+    const upd = rows.map((old) => {
+      const k = (n: string) => str(`${n}_${old.id}`);
+      const qty = k('qty') ? toQty(k('qty')) : null;
+      const price = k('price') ? toInt(k('price')) : null;
+      const total = qty !== null && price !== null ? Math.round(qty * price) : old.total;
+      return { old, date: k('date') || d0, item: k('item'), unit: k('unit'), qty, price, total, note: k('note'), paid: !!k('paid') };
+    });
+    const bad = upd.find((u) => !u.item || u.total <= 0);
+    if (bad) error = `Dòng ${dmy(bad.old.date)} – ${bad.old.item || '(trống)'}: nhập tên vật tư, số lượng và đơn giá (thành tiền phải lớn hơn 0).`;
+    else {
+      if (upd.length) await d.batch(upd.map((u) => d.update(s.expenses).set({ date: u.date, item: u.item, unit: u.unit, qty: u.qty, price: u.price, total: u.total, note: u.note, updatedAt: sql`(datetime('now'))` }).where(eq(s.expenses.id, u.old.id))) as [any, ...any[]]);
+      for (const u of upd) await syncPaid(d, u.old.id, u.total, u.paid, isPaid(u.old));
       return Astro.redirect('/vat-tu');
     }
   } else if (a === 'toggle-paid') {
@@ -65,12 +98,13 @@ const rowsData = [
     {error && <div class="err shrink-0">{error}</div>}
 
     <form method="post" class="card shrink-0 grid gap-2 md:grid-cols-[10rem_11rem_1fr_auto] md:items-end">
-      <input type="hidden" name="_action" value="save" />
+      <input type="hidden" name="_action" id="f-action" value="save" />
+      <input type="hidden" name="id" id="f-id" value="" />
       <div><span class="block text-base font-bold">Ngày tháng</span><DateInput name="date" value={d0} /></div>
       <div><span class="block text-base font-bold">Ghi chú</span><input class="input" name="note" /></div>
       <div><span class="block text-base font-bold">Tổng tiền vật tư</span><input class="input" readonly value={`${vnd(totMoney)} VNĐ`} /></div>
       <div class="row-span-2 self-stretch">
-        <button class="btn btn-cyan h-full min-h-16 px-6">Thêm mới</button>
+        <button id="f-submit" class="btn btn-cyan h-full min-h-16 px-6">Thêm mới</button>
       </div>
       <div><span class="block text-base font-bold">Nhập vật tư</span>
         <input class="input" name="item" id="f-item" list="item-list" autocomplete="off" />
@@ -88,33 +122,35 @@ const rowsData = [
         <thead><tr>
           <th class="w-12">STT</th><th>Ngày tháng</th><th>Vật tư</th><th class="text-right">Đơn giá</th><th>ĐVT</th>
           <th class="text-right">Số lượng</th><th class="text-right">Thành tiền</th><th>Trạng thái thanh toán</th>
-          <th>Ghi chú</th><th class="w-20"></th>
+          <th>Ghi chú</th><th class="w-28"></th>
         </tr></thead>
         <tbody>
           {list.map((e, i) => (
-            <tr>
+            <tr data-id={e.id}>
               <td>{i + 1}</td>
-              <td>{dmy(e.date)}</td>
-              <td>{e.item}</td>
-              <td class="text-right tabular-nums">{e.price != null ? vnd(e.price) : ''}</td>
-              <td>{e.unit}</td>
-              <td class="text-right tabular-nums">{e.qty ?? ''}</td>
+              <td data-f="date" data-t="date" data-v={e.date}>{dmy(e.date)}</td>
+              <td data-f="item" data-v={e.item}>{e.item}</td>
+              <td class="text-right tabular-nums" data-f="price" data-t="money" data-v={e.price ?? ''}>{e.price != null ? vnd(e.price) : ''}</td>
+              <td data-f="unit" data-v={e.unit}>{e.unit}</td>
+              <td class="text-right tabular-nums" data-f="qty" data-t="num" data-v={e.qty ?? ''}>{e.qty ?? ''}</td>
               <td class="text-right font-bold tabular-nums">{vnd(e.total)}</td>
-              <td>
+              <td data-f="paid" data-t="toggle" data-v={isPaid(e) ? '1' : ''}>
                 <form method="post">
                   <input type="hidden" name="_action" value="toggle-paid" />
                   <input type="hidden" name="id" value={e.id} />
-                  <button class:list={['border border-xl-line px-2 text-sm font-bold', isPaid(e) ? 'bg-xl-green' : 'bg-xl-pink']}>
+                  <button class:list={['btn-sm', isPaid(e) ? 'bg-xl-green' : 'bg-xl-pink']}>
                     {isPaid(e) ? 'Đã thanh toán' : 'Chưa thanh toán'}
                   </button>
                 </form>
               </td>
-              <td>{e.note}</td>
-              <td>
-                <form method="post" onsubmit="return confirm('Xóa dòng này?')">
+              <td data-f="note" data-v={e.note}>{e.note}</td>
+              <td class="act whitespace-nowrap">
+                <button type="button" class="edit-row btn-sm bg-xl-yellow "
+                  data-id={e.id} data-date={e.date} data-item={e.item} data-price={e.price ?? ''} data-unit={e.unit} data-qty={e.qty ?? ''} data-note={e.note}>Sửa</button>
+                <form method="post" class="inline" onsubmit="return confirm('Xóa dòng này?')">
                   <input type="hidden" name="_action" value="delete" />
                   <input type="hidden" name="id" value={e.id} />
-                  <button class="border border-xl-line bg-xl-pink px-2 text-sm font-bold">Xóa</button>
+                  <button class="btn-sm bg-xl-pink ">Xóa</button>
                 </form>
               </td>
             </tr>
@@ -125,11 +161,19 @@ const rowsData = [
     </div>
 
     <div class="flex shrink-0 justify-between gap-2">
-      <button type="button" id="export" class="btn btn-green px-6">Xuất Excel</button>
+      <div class="flex gap-2">
+        <button type="button" id="export" class="btn btn-green px-6">Xuất Excel</button>
+        <button type="button" id="bulk-start" class="btn btn-yellow">Sửa bảng</button>
+          <span id="bulk-bar" hidden class="contents">
+            <button type="submit" form="bulk-form" class="btn btn-cyan">Lưu tất cả</button>
+            <button type="button" id="bulk-cancel" class="btn btn-pink">Hủy</button>
+          </span>
+      </div>
       <a href="/khac" class="btn btn-pink px-6">Đóng</a>
     </div>
   </div>
 
+  <form id="bulk-form" method="post" hidden><input type="hidden" name="_action" value="bulk" /></form>
   <datalist id="item-list">
     {items.map((i) => <option value={i} />)}
   </datalist>
@@ -138,6 +182,9 @@ const rowsData = [
   <script type="application/json" id="rows-data" set:html={json(rowsData)} />
   <script is:inline defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script>
+    import { initBulkEdit } from '../lib/bulkEdit';
+    import { fmtQty } from '../lib/format';
+    initBulkEdit();
     const fmt = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
     const int = (s: string) => Number(s.replace(/[^\d-]/g, '')) || 0;
     const last = JSON.parse((document.querySelector('#last-data') as HTMLElement).textContent!) as Record<string, { unit: string; price: number }>;
@@ -155,6 +202,22 @@ const rowsData = [
       t.value = t.value.trim() === '' ? '' : fmt(int(t.value));
       t.setSelectionRange(t.value.length - pos, t.value.length - pos);
     });
+    // Sửa: điền lại form phía trên từ dòng đã chọn, nút chuyển thành "Cập nhật".
+    const $i = (sel: string) => document.querySelector(sel) as HTMLInputElement;
+    document.querySelectorAll<HTMLButtonElement>('.edit-row').forEach((b) => b.addEventListener('click', () => {
+      const ds = b.dataset;
+      $i('#f-action').value = 'update';
+      $i('#f-id').value = ds.id!;
+      $i('input[name=date]').dispatchEvent(new CustomEvent('datevalue', { detail: ds.date }));
+      $i('input[name=note]').value = ds.note ?? '';
+      $i('#f-item').value = ds.item ?? '';
+      $i('#f-price').value = ds.price ? fmt(Number(ds.price)) : '';
+      $i('#f-unit').value = ds.unit ?? '';
+      $i('#f-qty').value = ds.qty ? fmtQty(ds.qty) : '';
+      $i('#f-submit').textContent = 'Cập nhật';
+      $i('#f-item').scrollIntoView({ block: 'center' });
+      $i('#f-item').focus();
+    }));
     document.querySelector('#export')!.addEventListener('click', () => {
       const XLSX = (window as any).XLSX;
       const rows = JSON.parse((document.querySelector('#rows-data') as HTMLElement).textContent!) as (string | number)[][];

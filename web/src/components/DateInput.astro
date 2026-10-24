@@ -14,7 +14,7 @@ const p2 = (n: number) => String(n).padStart(2, '0');
     <span data-solar>{`${p2(d)}/${p2(m)}/${y}`}</span>
     {showLunar && <span data-lunar class="shrink-0 whitespace-nowrap rounded border border-xl-line bg-xl-bg px-1.5 text-sm font-semibold text-[#555]">{`${p2(l.day)}/${p2(l.month)}${l.leap ? 'N' : ''} ÂL`}</span>}
   </button>
-  <div data-pop hidden class="fixed inset-x-0 bottom-0 z-50 rounded-xl border border-xl-line bg-white p-2 shadow-lg md:absolute md:inset-x-auto md:bottom-auto md:left-0 md:top-full md:mt-1 md:w-[22rem]"></div>
+  <div data-pop hidden class="fixed inset-x-0 bottom-0 z-[60] max-h-[90dvh] overflow-auto rounded-t-2xl border border-xl-line bg-white p-3 shadow-2xl md:inset-x-auto md:bottom-auto md:w-[22rem] md:rounded-2xl"></div>
 </div>
 
 <script>
@@ -51,26 +51,43 @@ const p2 = (n: number) => String(n).padStart(2, '0');
         const y = dt.getUTCFullYear(), m = dt.getUTCMonth() + 1, d = dt.getUTCDate();
         const iso = toIso(y, m, d);
         const l = solarToLunar(d, m, y);
-        const lun = l.day === 1 ? `<span class="text-[#c00000]">${l.day}/${l.month}</span>` : `${l.day}`;
+        const lun = l.day === 1 ? `<span class="${iso === sel ? '' : 'text-red'}">${l.day}/${l.month}</span>` : `${l.day}`;
         const cls = [
-          'flex flex-col items-center justify-center h-12 border',
-          m !== vm ? 'text-[#aaa]' : (i % 7 === 6 ? 'text-[#c00000]' : 'text-black'),
-          iso === sel ? 'bg-xl-cyan border-black font-bold' : iso === now ? 'border-xl-blue border-2' : 'border-transparent hover:bg-xl-bg',
+          'flex h-12 flex-col items-center justify-center rounded-lg border-2 transition-colors',
+          iso === sel ? 'bg-brand-olive border-brand-olive text-white font-bold' : [
+            m !== vm ? 'text-[#b5ae9a]' : (i % 7 === 6 ? 'text-red' : 'text-label'),
+            iso === now ? 'border-brand-olive' : 'border-transparent',
+            'hover:bg-brand-peach/60',
+          ].join(' '),
         ].join(' ');
         cells += `<button type="button" data-iso="${iso}" class="${cls}"><span class="text-lg font-bold leading-none">${d}</span><span class="text-xs leading-none mt-0.5">${lun}</span></button>`;
       }
       pop.innerHTML = `
         <div class="flex items-center justify-between mb-1">
-          <button type="button" data-nav="-1" class="btn min-h-10 px-3">‹</button>
+          <button type="button" data-nav="-1" class="btn-sm !px-3 !py-1.5 text-base">‹</button>
           <b class="text-lg">Tháng ${vm} / ${vy}</b>
-          <button type="button" data-nav="1" class="btn min-h-10 px-3">›</button>
+          <button type="button" data-nav="1" class="btn-sm !px-3 !py-1.5 text-base">›</button>
         </div>
-        <div class="grid grid-cols-7 text-center text-sm font-bold">${['T2','T3','T4','T5','T6','T7','CN'].map((t, i) => `<span class="${i === 6 ? 'text-[#c00000]' : ''}">${t}</span>`).join('')}</div>
+        <div class="grid grid-cols-7 text-center text-sm font-bold text-label2">${['T2','T3','T4','T5','T6','T7','CN'].map((t, i) => `<span class="${i === 6 ? 'text-red' : ''}">${t}</span>`).join('')}</div>
         <div class="grid grid-cols-7">${cells}</div>
-        <div class="mt-2 flex gap-2"><button type="button" data-today class="btn btn-yellow flex-1">Hôm nay</button><button type="button" data-close class="btn flex-1">Đóng</button></div>`;
+        <div class="mt-2 flex gap-2"><button type="button" data-today class="btn btn-yellow min-h-10 flex-1">Hôm nay</button><button type="button" data-close class="btn min-h-10 flex-1">Đóng</button></div>`;
     }
 
-    const open = () => { [vy, vm] = hidden.value.split('-').map(Number); render(); pop.hidden = false; };
+    const btn = root.querySelector('[data-open]') as HTMLElement;
+    // Popup dùng position:fixed theo vị trí ô bấm nên không bị khung dialog/bảng cắt hay sinh thanh cuộn.
+    const place = () => {
+      if (pop.hidden) return;
+      if (innerWidth < 768) { pop.style.left = pop.style.top = pop.style.width = ''; return; }
+      const r = btn.getBoundingClientRect();
+      const w = Math.min(352, innerWidth - 16);
+      pop.style.width = `${w}px`;
+      const h = pop.offsetHeight;
+      let top = r.bottom + 4;
+      if (top + h > innerHeight - 8) top = Math.max(8, r.top - h - 4);
+      pop.style.left = `${Math.min(Math.max(8, r.left), innerWidth - w - 8)}px`;
+      pop.style.top = `${top}px`;
+    };
+    const open = () => { [vy, vm] = hidden.value.split('-').map(Number); render(); pop.hidden = false; place(); };
     const close = () => { pop.hidden = true; };
     // Đặt ngày từ code (vd. form Sửa): bắn event "datevalue" lên hidden input.
     hidden.addEventListener('datevalue', (e) => setValue((e as CustomEvent<string>).detail));
@@ -78,13 +95,16 @@ const p2 = (n: number) => String(n).padStart(2, '0');
     pop.addEventListener('click', (e) => {
       const t = (e.target as HTMLElement).closest('button') as HTMLButtonElement | null;
       if (!t) return;
-      if (t.dataset.nav) { vm += Number(t.dataset.nav); if (vm < 1) { vm = 12; vy--; } if (vm > 12) { vm = 1; vy++; } render(); }
+      if (t.dataset.nav) { vm += Number(t.dataset.nav); if (vm < 1) { vm = 12; vy--; } if (vm > 12) { vm = 1; vy++; } render(); place(); }
       else if (t.dataset.iso) { setValue(t.dataset.iso); close(); }
       else if ('today' in t.dataset) { setValue(todayIso()); close(); }
       else if ('close' in t.dataset) close();
     });
     document.addEventListener('click', (e) => { if (!root.contains(e.target as Node)) close(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+    addEventListener('resize', place);
+    // Cuộn nội dung phía sau thì đóng lịch để khỏi lơ lửng sai chỗ.
+    addEventListener('scroll', (e) => { if (!pop.hidden && !pop.contains(e.target as Node)) close(); }, true);
   }
   const boot = () => document.querySelectorAll<HTMLElement>('[data-date-field]').forEach(init);
   boot();

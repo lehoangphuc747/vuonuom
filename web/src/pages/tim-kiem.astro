@@ -76,11 +76,13 @@ for (const f of flat) {
       <div><span class="block text-base font-bold">Khách hàng</span>
         <input class="input" name="q" value={q} list="customer-list" placeholder="Tất cả khách hàng" autocomplete="off" />
       </div>
-      <button class="btn btn-blue">Tìm kiếm</button>
-      <button type="button" id="export" class="btn btn-green">Xuất Excel</button>
+      <div class="grid grid-cols-2 gap-2 md:contents">
+        <button class="btn btn-blue">Tìm kiếm</button>
+        <button type="button" id="export" class="btn btn-green">Xuất Excel</button>
+      </div>
     </form>
 
-    <div class="card shrink-0 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="card shrink-0 grid grid-cols-2 gap-2 lg:grid-cols-4">
       {isPre ? (
         <>
           <div><div class="text-base font-bold">Tổng cọc nhận</div><input class="input" readonly value={vnd(totPaid)} /></div>
@@ -153,7 +155,7 @@ for (const f of flat) {
     </div>
   </div>
 
-  <dialog id="xu-ly" data-pre={isPre ? '1' : '0'} class="w-[min(94vw,42rem)] rounded-xl border border-xl-line bg-white p-3">
+  <dialog id="xu-ly" data-pre={isPre ? '1' : '0'} class="m-auto w-[min(94vw,42rem)] rounded-xl border border-xl-line bg-white p-3">
     <div class="card bg-xl-peach text-lg font-bold">
       <div>Khách hàng: <span id="x-name"></span></div>
       <div>Ngày giao: <span id="x-date"></span></div>
@@ -174,7 +176,7 @@ for (const f of flat) {
       </form>
     </div>
     <div id="x-pay" hidden class="mt-3 border-t-2 border-dashed border-xl-line pt-3">
-      <form id="x-pay-form" method="post" class="grid gap-2 sm:grid-cols-[1fr_11rem_11rem_auto] sm:items-end">
+      <form id="x-pay-form" method="post" class="grid gap-2 sm:grid-cols-[1fr_14rem_11rem_auto] sm:items-end">
         <input type="hidden" name="_action" value="pay" />
         <input type="hidden" name="back" value={back} />
         <label><span class="block text-base font-bold">Số tiền</span><input class="input money" name="amount" id="x-amount" inputmode="numeric" /></label>

@@ -91,7 +91,7 @@ const vname = new Map(varieties.map((v) => [v.id, v]));
               <form method="post" onsubmit="return confirm('Xóa dòng này?')">
                 <input type="hidden" name="_action" value="delete" />
                 <input type="hidden" name="id" value={m.id} />
-                <button class="border border-xl-line bg-xl-pink px-2 text-sm font-bold">Xóa</button>
+                <button class="btn-sm bg-xl-pink ">Xóa</button>
               </form>
             )}</td>
           </tr>

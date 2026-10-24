@@ -15,6 +15,13 @@ export async function setPaid(d: DB, expenseId: number, paid: boolean) {
   await d.batch(stmts as [any, ...any[]]);
 }
 
+/** Sau khi sửa `total`: giữ trạng thái thanh toán cũ (số tiền theo total mới) hoặc đổi theo ô "Đã thanh toán". */
+export async function syncPaid(d: DB, id: number, total: number, paid: boolean, wasPaid: boolean) {
+  if (paid && wasPaid) await d.update(s.expensePayments).set({ amount: total }).where(eq(s.expensePayments.expenseId, id));
+  else if (!paid && wasPaid) await d.delete(s.expensePayments).where(eq(s.expensePayments.expenseId, id));
+  else if (paid && !wasPaid) await setPaid(d, id, true);
+}
+
 // Quy định: 5 vỉ = 1 thiên (hiện chỉ có giống Makoto).
 export const VI_PER_THIEN = 5;
 export const thienFromVi = (vi: number) => vi / VI_PER_THIEN;
