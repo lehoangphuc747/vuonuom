@@ -28,7 +28,7 @@ const json = (x: unknown) => JSON.stringify(x).replace(/</g, '\\u003c');
       <input class="input" readonly value={`${vnd(total)} VNĐ`} />
     </div>
 
-    <div class="border border-xl-line bg-white overflow-auto">
+    <div class="rounded-xl border border-xl-line bg-white overflow-auto">
       <table class="tbl">
         <thead><tr><th>Tên</th><th>Số điện thoại</th><th>Địa chỉ</th><th class="text-right">Còn nợ</th></tr></thead>
         <tbody>

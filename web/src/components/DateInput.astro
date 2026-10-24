@@ -14,7 +14,7 @@ const p2 = (n: number) => String(n).padStart(2, '0');
     <span data-solar>{`${p2(d)}/${p2(m)}/${y}`}</span>
     {showLunar && <span data-lunar class="rounded border border-xl-line bg-xl-bg px-1.5 text-sm font-semibold text-[#555]">{`${p2(l.day)}/${p2(l.month)}${l.leap ? 'N' : ''} ÂL`}</span>}
   </button>
-  <div data-pop hidden class="fixed inset-x-0 bottom-0 z-50 border border-xl-line bg-white p-2 shadow-lg md:absolute md:inset-x-auto md:bottom-auto md:left-0 md:top-full md:mt-1 md:w-[22rem]"></div>
+  <div data-pop hidden class="fixed inset-x-0 bottom-0 z-50 rounded-xl border border-xl-line bg-white p-2 shadow-lg md:absolute md:inset-x-auto md:bottom-auto md:left-0 md:top-full md:mt-1 md:w-[22rem]"></div>
 </div>
 
 <script>

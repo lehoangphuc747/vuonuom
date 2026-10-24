@@ -124,7 +124,7 @@ const rowsData = [
       <div><div class="text-base font-bold">Tổng số lượng cây đã cắm (Thiên)</div><input class="input" readonly value={String(totThien)} /></div>
     </div>
 
-    <div class="border border-xl-line bg-white overflow-auto desk:min-h-0 desk:flex-1">
+    <div class="rounded-xl border border-xl-line bg-white overflow-auto desk:min-h-0 desk:flex-1">
       <table class="tbl">
         <thead><tr>
           <th>Ngày</th><th class="text-right">Số lượng (Vỉ)</th><th class="text-right">Đơn giá (VNĐ/Vỉ)</th>
@@ -167,7 +167,7 @@ const rowsData = [
     </div>
   </div>
 
-  <dialog id="add" class="w-[min(94vw,40rem)] border border-xl-line bg-white p-3">
+  <dialog id="add" class="w-[min(94vw,40rem)] rounded-xl border border-xl-line bg-white p-3">
     <form method="post" class="grid gap-2 sm:grid-cols-2" id="add-form">
       <input type="hidden" name="_action" id="f-action" value="save" />
       <input type="hidden" name="id" id="f-id" value="" />

@@ -13,8 +13,8 @@ const { title, fit = false, home = false } = Astro.props;
     <title>{title} · Vườn Ươm</title>
   </head>
   <body class:list={['min-h-screen', fit && 'desk:flex desk:h-dvh desk:flex-col']}>
-    <header class="flex h-11 shrink-0 items-center gap-3 border-b border-xl-line bg-white px-3 print:hidden">
-      {!home && <a href="/" class="font-bold text-xl-blue">🏠 Trang chủ</a>}
+    <header class="flex h-11 shrink-0 items-center gap-3 bg-brand-navy px-3 text-white shadow-sm print:hidden">
+      {!home && <a href="/" class="font-bold text-brand-peach hover:text-white">🏠 Trang chủ</a>}
       <span class="truncate text-base font-bold">{title}</span>
     </header>
     <main class:list={['mx-auto w-full max-w-7xl p-2 md:p-4 print:max-w-none print:p-0', fit && 'desk:min-h-0 desk:flex-1']}>

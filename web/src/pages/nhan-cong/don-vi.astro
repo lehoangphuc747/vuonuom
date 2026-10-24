@@ -80,7 +80,7 @@ const rowsData = [
       <input class="input" readonly value={`${vnd(totMoney)} VNĐ`} />
     </div>
 
-    <div class="border border-xl-line bg-white overflow-auto desk:min-h-0 desk:flex-1">
+    <div class="rounded-xl border border-xl-line bg-white overflow-auto desk:min-h-0 desk:flex-1">
       <table class="tbl">
         <thead><tr>
           <th>Ngày tháng</th><th>Hạng mục chính</th><th class="text-right">Tổng số tiền</th>
@@ -117,7 +117,7 @@ const rowsData = [
     </div>
   </div>
 
-  <dialog id="add" class="w-[min(94vw,36rem)] border border-xl-line bg-white p-3">
+  <dialog id="add" class="w-[min(94vw,36rem)] rounded-xl border border-xl-line bg-white p-3">
     <form method="post" class="grid gap-2">
       <input type="hidden" name="_action" value="save" />
       <div><span class="block text-base font-bold">Ngày</span><DateInput name="date" value={d0} /></div>
