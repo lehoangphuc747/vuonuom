@@ -33,9 +33,7 @@ const foot = {
   name: cfg.farm_name || 'Hồng Phúc Farm - Vườn Ươm Cúc Makoto',
   thanks: cfg.thank_you || 'Cảm ơn quý khách đã tin tưởng và ủng hộ!',
 };
-// Ít nhất 5 dòng hàng cho phiếu.
-const rows: ((typeof o.items)[number] | null)[] = [...o.items];
-while (rows.length < 5) rows.push(null);
+const rows = o.items;
 const ship = o.deliveryMethod === 'ship';
 ---
 <!doctype html>
