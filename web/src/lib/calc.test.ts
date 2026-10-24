@@ -165,3 +165,80 @@ describe('monthlyFlow', () => {
     expect(r).toEqual({ months: ['2026-01', '2026-02', '2026-03'], cashIn: [100, 50, 0], expense: [0, 30, 0] });
   });
 });
+
+// ---- Luồng công nợ end-to-end (mô phỏng đúng cách trang khách ghi dữ liệu) ----
+type Ledger = { customerId: number | null; kind: 'lend' | 'collect' | 'repay'; amount: number };
+type World = { orders: OrderLike[]; ledger: Ledger[] };
+
+// Giống action "collect" ở trang khách: chia khoản thu → ghi thanh toán đơn + 1 dòng repay vào sổ.
+function collect(w: World, customerId: number, amount: number, date = '2026-10-24'): World {
+  const own = w.orders.filter((x) => x.customerId === customerId);
+  const bal = familyBalance(w.ledger.filter((l) => l.customerId === customerId));
+  const { ledger, allocations, leftover } = allocateCollection(own, bal, amount);
+  if (amount <= 0 || leftover > 0) throw new Error('không hợp lệ');
+  return {
+    orders: w.orders.map((x) => {
+      const a = allocations.find((y) => y.orderId === x.id);
+      return a ? { ...x, payments: [...x.payments, { date, amount: a.amount }] } : x;
+    }),
+    ledger: ledger > 0 ? [...w.ledger, { customerId, kind: 'repay', amount: ledger }] : w.ledger,
+  };
+}
+const debtOf = (w: World, c: number) => customerTotalDebt(w.orders, w.ledger, c);
+
+describe('luồng công nợ', () => {
+  it('ca của Phúc: nợ cũ 200tr + đơn 10tr đã cọc 3tr, rồi thu 5tr', () => {
+    let w: World = {
+      orders: [o({ id: 1, items: [{ varietyId: 1, qty: 1, price: 10_000_000 }], payments: [{ date: '2026-10-01', amount: 3_000_000 }] })],
+      ledger: [{ customerId: 1, kind: 'lend', amount: 200_000_000 }],
+    };
+    expect(debtOf(w, 1)).toBe(207_000_000);
+    w = collect(w, 1, 5_000_000);
+    expect(debtOf(w, 1)).toBe(202_000_000);
+    expect(familyBalance(w.ledger)).toBe(195_000_000);              // nợ cũ trừ trước
+    expect(orderTotals(w.orders[0]).due).toBe(7_000_000);           // đơn chưa bị đụng
+    w = collect(w, 1, 202_000_000);                                  // tất toán
+    expect(debtOf(w, 1)).toBe(0);
+    expect(orderTotals(w.orders[0]).due).toBe(0);
+    expect(() => collect(w, 1, 1)).toThrow();                        // hết nợ: không thu thêm
+  });
+
+  it('khách này trả không ảnh hưởng nợ khách khác', () => {
+    let w: World = {
+      orders: [
+        o({ id: 1, customerId: 1, items: [{ varietyId: 1, qty: 1, price: 1_000 }] }),
+        o({ id: 2, customerId: 2, items: [{ varietyId: 1, qty: 1, price: 5_000 }] }),
+      ],
+      ledger: [{ customerId: 2, kind: 'lend', amount: 700 }],
+    };
+    w = collect(w, 1, 1_000);
+    expect(debtOf(w, 1)).toBe(0);
+    expect(debtOf(w, 2)).toBe(5_700);
+    expect(allCustomerDebt(w.orders, w.ledger)).toBe(5_700);
+  });
+
+  it('tính chất: mỗi lần thu, tổng nợ giảm đúng bằng số thu; không đơn nào âm; sổ không âm', () => {
+    let seed = 12345;
+    const rnd = (n: number) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % n; };
+    for (let round = 0; round < 200; round++) {
+      let w: World = {
+        orders: Array.from({ length: 1 + rnd(5) }, (_, i) => {
+          const price = (1 + rnd(50)) * 1_000;
+          return o({ id: i + 1, deliveryDate: `2026-0${1 + rnd(9)}-1${rnd(9)}`, items: [{ varietyId: 1, qty: 1, price }],
+            payments: rnd(2) ? [{ date: '2026-01-01', amount: rnd(price) }] : [] });
+        }),
+        ledger: rnd(2) ? [{ customerId: 1, kind: 'lend', amount: (1 + rnd(100)) * 1_000 }] : [],
+      };
+      while (debtOf(w, 1) > 0) {
+        const total = debtOf(w, 1);
+        const amount = 1 + rnd(total);
+        const next = collect(w, 1, amount);
+        expect(debtOf(next, 1)).toBe(total - amount);
+        expect(next.orders.every((x) => orderTotals(x).due >= 0)).toBe(true);
+        expect(familyBalance(next.ledger)).toBeGreaterThanOrEqual(0);
+        w = next;
+      }
+      expect(debtOf(w, 1)).toBe(0);
+    }
+  });
+});
