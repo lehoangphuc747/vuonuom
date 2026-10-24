@@ -54,6 +54,7 @@ const walkIn = v.customerId === null && !v.newCustomer;
     <div class="grid content-start gap-2">
       <div class="fld"><span class="label">Công nợ cũ</span>
         <input class="input money" name="opening" id="opening" inputmode="numeric" readonly={!v.newCustomer} value={openingValue} placeholder="Nhập nợ cũ nếu có" />
+        <a id="opening-link" class="hidden pt-0.5 text-sm font-bold text-xl-blue underline" href="#">Ghi thêm nợ cũ</a>
       </div>
       <div class="fld"><span class="label">Giảm giá</span>
         <div class="flex items-center gap-2">
@@ -115,8 +116,9 @@ const walkIn = v.customerId === null && !v.newCustomer;
   </div>
 
   <div class="flex min-h-14 shrink-0 items-center justify-between gap-2">
-    <div>
+    <div class="flex items-center gap-2">
       {!isEdit && <button name="_action" value="preorder" id="preorder-btn" class="btn btn-green min-w-32" disabled={walkIn}>Đặt trước</button>}
+      {!isEdit && <span id="preorder-hint" class="text-sm font-bold text-label2" hidden={!walkIn}>Chọn hoặc nhập tên khách để đặt trước</span>}
     </div>
     <div class="flex gap-2">
       <a href={backHref} class="btn btn-yellow min-w-28">Quay lại</a>
@@ -157,6 +159,7 @@ const walkIn = v.customerId === null && !v.newCustomer;
   const addBtn = $<HTMLButtonElement>('#add-item');
   const nameEl = $('#customer_name'), idEl = $('#customer_id'), hintEl = $('#customer-hint');
   const openingEl = $('#opening'), discountEl = $('#discount_value'), phoneEl = $('#ship_phone'), addrEl = $('#ship_address');
+  const openingLink = $<HTMLAnchorElement>('#opening-link');
   const stockEl = $('#stock-hint');
   const preorderBtn = document.querySelector<HTMLButtonElement>('#preorder-btn');
   let editing: HTMLTableRowElement | null = null;
@@ -252,7 +255,12 @@ const walkIn = v.customerId === null && !v.newCustomer;
     const n = nameEl.value.trim();
     return !idEl.value && (!n || norm(n) === 'khách lẻ');
   }
-  function updatePreorder() { if (preorderBtn) preorderBtn.disabled = isWalkIn(); }
+  function updatePreorder() {
+    const off = isWalkIn();
+    if (preorderBtn) preorderBtn.disabled = off;
+    const hint = document.querySelector<HTMLElement>('#preorder-hint');
+    if (hint) hint.hidden = !off;
+  }
 
   function setHint(text: string, cls: string) {
     hintEl.textContent = text;
@@ -268,6 +276,8 @@ const walkIn = v.customerId === null && !v.newCustomer;
       setHint('Khách cũ', 'text-black');
       openingEl.readOnly = true;
       openingEl.value = fmt(c.debt);
+      openingLink.href = `/khach-hang/${c.id}#so-ghi-no`;
+      openingLink.classList.remove('hidden');
       if (fill) {
         if (!phoneEl.value || phoneEl.value === lastFilled.phone) phoneEl.value = c.phone;
         if (!addrEl.value || addrEl.value === lastFilled.address) addrEl.value = c.address;
@@ -278,6 +288,7 @@ const walkIn = v.customerId === null && !v.newCustomer;
       idEl.value = '';
       setHint('Khách mới — sẽ được lưu vào danh sách', 'text-green');
       openingEl.readOnly = false;
+      openingLink.classList.add('hidden');
       if (fill) openingEl.value = '';
       lastFilled = { phone: '', address: '' };
     } else {
@@ -285,6 +296,7 @@ const walkIn = v.customerId === null && !v.newCustomer;
       setHint('Khách lẻ', 'text-label2');
       openingEl.readOnly = true;
       openingEl.value = '0';
+      openingLink.classList.add('hidden');
       lastFilled = { phone: '', address: '' };
     }
     updatePreorder();

@@ -9,7 +9,7 @@ import { allocateFifo, customerDebt, customerTotalDebt, familyBalance, orderTota
 import { dmy, today, toInt, vnd } from '../../lib/format';
 
 // 'collect' là dữ liệu cũ, vẫn hiển thị nhưng không còn cho chọn.
-const KIND = { lend: 'Ghi nợ thêm', repay: 'Trả nợ', collect: 'Thu hộ' } as const;
+const KIND = { lend: 'Ghi nợ cũ / nợ thêm', repay: 'Trả nợ', collect: 'Thu hộ' } as const;
 
 const d = db();
 const id = toInt(Astro.params.id);
@@ -122,7 +122,7 @@ const anyDebt = orders.some((o) => o.status === 'delivered' && orderTotals(o).du
       </table>
     </section>
 
-    <section class="card">
+    <section class="card" id="so-ghi-no">
       <h2 class="mb-2 text-lg font-bold">Sổ ghi nợ riêng</h2>
       <form method="post" class="mb-3 grid gap-2 sm:grid-cols-[9rem_11rem_1fr_11rem_auto] sm:items-end">
         <input type="hidden" name="_action" value="ledger-add" />
