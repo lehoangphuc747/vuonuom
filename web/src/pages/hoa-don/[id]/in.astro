@@ -16,14 +16,14 @@ const t = orderTotals(o);
 // Tên file PDF khi "Lưu dưới dạng PDF": PhieuGiaoHang_<số>_<khách>_<ngày>
 const slug = (o.shipName || 'Khach le').normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').replace(/[^\w]+/g, '-');
 const fileName = `PhieuGiaoHang_${id}_${slug}_${o.deliveryDate}`;
-const qr = cfg.bank_code && cfg.bank_account
-  ? `https://img.vietqr.io/image/${encodeURIComponent(cfg.bank_code)}-${encodeURIComponent(cfg.bank_account)}-compact.png?amount=${Math.max(t.due, 0)}&addInfo=${encodeURIComponent(`Don ${id}`)}&accountName=${encodeURIComponent(cfg.bank_holder ?? '')}`
-  : '';
 const bank = {
   name: cfg.bank_name || 'Vietcombank',
   account: cfg.bank_account || '0561000622321',
   holder: cfg.bank_holder || 'Hoa Hồng Phúc',
 };
+// Mã ngân hàng mặc định VCB khớp tài khoản mặc định ở trên, nên QR luôn có số tiền còn nợ (không rơi về ảnh tĩnh).
+// compact2 = khung VietQR + logo ngân hàng, rõ hơn bản compact trơn.
+const qr = `https://img.vietqr.io/image/${encodeURIComponent(cfg.bank_code || 'VCB')}-${encodeURIComponent(bank.account)}-compact2.png?amount=${Math.max(t.due, 0)}&addInfo=${encodeURIComponent(`Don ${id}`)}&accountName=${encodeURIComponent(bank.holder)}`;
 const foot = {
   phone: cfg.farm_phone || '0975805211',
   address: cfg.farm_address || 'Ka Đô - Lâm Đồng',
@@ -160,7 +160,7 @@ const ship = o.deliveryMethod === 'ship';
           </div>
           <div class="shrink-0 text-center">
             <p class="text-[15px] italic">Quét QR để chuyển khoản</p>
-            <img src={qr || '/brand/qr.jpeg'} alt="QR chuyển khoản" class="h-[140px] w-[140px]"
+            <img src={qr || '/brand/qr.jpeg'} alt="QR chuyển khoản" class="h-[170px] w-auto"
                  onerror="this.onerror=null;this.src='/brand/qr.jpeg'" />
           </div>
         </section>
