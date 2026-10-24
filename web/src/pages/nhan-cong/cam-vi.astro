@@ -277,15 +277,8 @@ const rowsData = [
       recompute();
       dlg.showModal();
     }));
-    document.querySelector('#add')!.addEventListener('input', (e) => {
-      const t = e.target as HTMLInputElement;
-      if (t.classList.contains('money')) {
-        const pos = t.value.length - t.selectionStart!;
-        t.value = t.value.trim() === '' ? '' : fmt(int(t.value));
-        t.setSelectionRange(t.value.length - pos, t.value.length - pos);
-      }
-      recompute();
-    });
+    // Định dạng số do bộ xử lý chung (numberInput) lo; ở đây chỉ tính lại thành tiền.
+    document.querySelector('#add')!.addEventListener('input', () => recompute());
 
     document.querySelector('#export')!.addEventListener('click', () => {
       const XLSX = (window as any).XLSX;

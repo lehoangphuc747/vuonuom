@@ -39,7 +39,7 @@
 
 @layer components {
   .label { @apply mb-1 block text-base font-bold text-black md:text-lg; }
-  .input { @apply min-h-11 w-full rounded-lg border border-xl-line bg-white px-3 text-base font-semibold text-label outline-none focus:border-brand-olive focus:ring-2 focus:ring-brand-olive/30 md:text-lg; }
+  .input { @apply min-h-12 w-full rounded-lg border border-xl-line bg-white px-3 text-base font-semibold text-label outline-none focus:border-brand-olive focus:ring-2 focus:ring-brand-olive/30 md:text-lg; }
   select.input { @apply cursor-pointer appearance-none bg-[length:1rem] bg-[right_0.75rem_center] bg-no-repeat pr-9; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%236b4226' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 7.5 5 5 5-5'/%3E%3C/svg%3E"); }
   .input[readonly] { @apply bg-xl-bg; }
   .btn { @apply inline-flex min-h-12 select-none items-center justify-center gap-2 rounded-lg border border-xl-line bg-white px-4 text-base font-bold text-label shadow-sm hover:brightness-95 active:translate-y-px active:shadow-none disabled:opacity-40 md:text-lg; }

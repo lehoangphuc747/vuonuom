@@ -201,13 +201,6 @@ const rowsData = [
     document.querySelector('#open-add')!.addEventListener('click', () => openForm('save'));
     document.querySelectorAll<HTMLButtonElement>('.edit-row').forEach((b) => b.addEventListener('click', () => openForm('update', b.dataset)));
     document.querySelector('#cancel-add')!.addEventListener('click', () => dlg.close());
-    dlg.addEventListener('input', (e) => {
-      const t = e.target as HTMLInputElement;
-      if (!t.classList.contains('money')) return;
-      const pos = t.value.length - t.selectionStart!;
-      t.value = t.value.trim() === '' ? '' : t.value.replace(/[^\d-]/g, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-      t.setSelectionRange(t.value.length - pos, t.value.length - pos);
-    });
     document.querySelector('#export')!.addEventListener('click', () => {
       const XLSX = (window as any).XLSX;
       const rows = JSON.parse((document.querySelector('#rows-data') as HTMLElement).textContent!) as (string | number)[][];

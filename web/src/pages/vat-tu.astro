@@ -195,13 +195,6 @@ const rowsData = [
       (document.querySelector('#f-unit') as HTMLInputElement).value = hit.unit;
       (document.querySelector('#f-price') as HTMLInputElement).value = hit.price ? fmt(hit.price) : '';
     });
-    document.querySelector('form')!.addEventListener('input', (e) => {
-      const t = e.target as HTMLInputElement;
-      if (!t.classList.contains('money')) return;
-      const pos = t.value.length - t.selectionStart!;
-      t.value = t.value.trim() === '' ? '' : fmt(int(t.value));
-      t.setSelectionRange(t.value.length - pos, t.value.length - pos);
-    });
     // Sửa: điền lại form phía trên từ dòng đã chọn, nút chuyển thành "Cập nhật".
     const $i = (sel: string) => document.querySelector(sel) as HTMLInputElement;
     document.querySelectorAll<HTMLButtonElement>('.edit-row').forEach((b) => b.addEventListener('click', () => {

@@ -179,13 +179,4 @@ const isSaveErr = action === 'save' && errors.length > 0;
     </section>
   </div>
 
-  <script>
-    document.addEventListener('input', (e) => {
-      const t = e.target as HTMLInputElement;
-      if (!t.classList.contains('money')) return;
-      const pos = t.value.length - t.selectionStart!;
-      t.value = t.value.trim() === '' ? '' : t.value.replace(/[^\d-]/g, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-      t.setSelectionRange(t.value.length - pos, t.value.length - pos);
-    });
-  </script>
 </Layout>
