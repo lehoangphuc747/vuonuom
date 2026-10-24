@@ -5,3 +5,4 @@ dist/
 *.xlsm
 Backup/
 .dev.vars
+graphify-out/
