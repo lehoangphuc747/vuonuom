@@ -1,6 +1,6 @@
 ---
 import type { OrderInput } from '../lib/orders';
-import type { CustomerOption } from '../lib/queries';
+import type { CustomerOption, VarietyStock } from '../lib/queries';
 import { vnd, today } from '../lib/format';
 import DateInput from './DateInput.astro';
 
@@ -9,6 +9,8 @@ interface Props {
   input?: OrderInput;
   customers: CustomerOption[];
   varieties: { id: number; name: string; unit: string; defaultPrice: number }[];
+  /** Tồn kho theo giống; chỉ giống đơn vị "Thiên" mới hiện. */
+  stock?: VarietyStock;
   errors?: string[];
   isEdit?: boolean;
   /** true: trên máy tính, form nằm gọn trong 1 khung màn hình (trang dùng Layout fit). */
@@ -16,7 +18,7 @@ interface Props {
   /** Nút "Quay lại" trỏ về đâu. */
   backHref?: string;
 }
-const { mode, input, customers, varieties, errors = [], isEdit = false, fit = false, backHref = '/' } = Astro.props;
+const { mode, input, customers, varieties, stock = {}, errors = [], isEdit = false, fit = false, backHref = '/' } = Astro.props;
 const d0 = today();
 const v: OrderInput = input ?? {
   status: mode, customerId: null, newCustomer: false, shipName: '', shipPhone: '', shipAddress: '',
@@ -71,10 +73,13 @@ const walkIn = v.customerId === null && !v.newCustomer;
 
   <hr class="shrink-0 border-t-2 border-dashed border-xl-line" />
 
-  <div class="grid shrink-0 grid-cols-2 gap-2 sm:grid-cols-[3fr_1fr_1fr_1.5fr_auto]">
-    <select class="input col-span-2 sm:col-span-1" id="e-variety" aria-label="Loại giống">
-      {varieties.map((x, i) => <option value={x.id} selected={i === 0}>{x.name}</option>)}
-    </select>
+  <div class="grid shrink-0 grid-cols-2 items-start gap-2 sm:grid-cols-[3fr_1fr_1fr_1.5fr_auto]">
+    <div class="col-span-2 sm:col-span-1">
+      <select class="input" id="e-variety" aria-label="Loại giống">
+        {varieties.map((x, i) => <option value={x.id} selected={i === 0}>{x.name}</option>)}
+      </select>
+      <div id="stock-hint" class="pt-0.5 text-sm text-label2"></div>
+    </div>
     <input class="input" id="e-qty" inputmode="decimal" placeholder="Số lượng" aria-label="Số lượng" />
     <input class="input" id="e-unit" placeholder="ĐVT" aria-label="Đơn vị tính" />
     <input class="input money" id="e-price" inputmode="numeric" placeholder="Đơn giá" aria-label="Đơn giá" />
@@ -129,6 +134,7 @@ const walkIn = v.customerId === null && !v.newCustomer;
 
 <script type="application/json" id="customers-data" set:html={json(customers)} />
 <script type="application/json" id="varieties-data" set:html={json(varieties)} />
+<script type="application/json" id="stock-data" set:html={json(stock)} />
 <script type="application/json" id="items-data" set:html={json(v.items)} />
 
 <script>
@@ -137,6 +143,7 @@ const walkIn = v.customerId === null && !v.newCustomer;
   const data = <T,>(id: string) => JSON.parse($(id).textContent!) as T;
   const customers = data<{ id: number; name: string; phone: string; address: string; debt: number; lastDiscountPct: number }[]>('#customers-data');
   const varieties = data<{ id: number; name: string; unit: string; defaultPrice: number }[]>('#varieties-data');
+  const stock = data<Record<string, { onHand: number; reserved: number; available: number }>>('#stock-data');
   const vname = new Map(varieties.map((x) => [x.id, x.name]));
   const fmt = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   const int = (s: string) => Number(s.replace(/[^\d-]/g, '')) || 0;
@@ -150,6 +157,7 @@ const walkIn = v.customerId === null && !v.newCustomer;
   const addBtn = $<HTMLButtonElement>('#add-item');
   const nameEl = $('#customer_name'), idEl = $('#customer_id'), hintEl = $('#customer-hint');
   const openingEl = $('#opening'), discountEl = $('#discount_value'), phoneEl = $('#ship_phone'), addrEl = $('#ship_address');
+  const stockEl = $('#stock-hint');
   const preorderBtn = document.querySelector<HTMLButtonElement>('#preorder-btn');
   let editing: HTMLTableRowElement | null = null;
   let lastFilled = { phone: '', address: '' };
@@ -210,6 +218,17 @@ const walkIn = v.customerId === null && !v.newCustomer;
     const x = varieties.find((y) => y.id === Number(eVar.value));
     eUnit.value = x?.unit ?? '';
     ePrice.value = x ? fmt(x.defaultPrice) : '';
+    updateStock();
+  }
+
+  function updateStock() {
+    const v = varieties.find((y) => y.id === Number(eVar.value));
+    const st = v?.unit === 'Thiên' ? stock[String(eVar.value)] : undefined;
+    const over = !!st && qty(eQty.value) > st.available;
+    stockEl.textContent = st
+      ? `Tồn: ${st.onHand} thiên · đã đặt trước: ${st.reserved} · còn bán được: ${st.available}${over ? ' — Vượt số còn bán được' : ''}`
+      : '';
+    stockEl.className = `pt-0.5 text-sm ${over ? 'font-bold text-red' : 'text-label2'}`;
   }
 
   function readEntry(): Item | null {
@@ -288,6 +307,7 @@ const walkIn = v.customerId === null && !v.newCustomer;
     editing = tr;
     eVar.value = String(it.varietyId); eQty.value = String(it.qty); eUnit.value = it.unit; ePrice.value = it.price ? fmt(it.price) : '';
     addBtn.textContent = 'Cập nhật';
+    updateStock();
     eQty.focus();
   });
   form.addEventListener('submit', () => { if (readEntry()) commitEntry(); });
@@ -303,6 +323,7 @@ const walkIn = v.customerId === null && !v.newCustomer;
       t.setSelectionRange(t.value.length - pos, t.value.length - pos);
     }
     recalc();
+    updateStock();
   });
   nameEl.addEventListener('input', () => syncCustomer(true));
 

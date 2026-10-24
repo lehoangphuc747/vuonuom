@@ -5,7 +5,7 @@ import DateInput from '../../components/DateInput.astro';
 import { db } from '../../lib/db';
 import * as s from '../../db/schema';
 import { asc, eq, sql } from 'drizzle-orm';
-import { loadOrders, customerOptions } from '../../lib/queries';
+import { loadOrders, customerOptions, varietyStock } from '../../lib/queries';
 import { parseOrderForm, updateOrder, type OrderInput } from '../../lib/orders';
 import { orderTotals } from '../../lib/calc';
 import { dmy, today, toInt, vnd } from '../../lib/format';
@@ -81,6 +81,7 @@ order = orders.find((o) => o.id === id)!;
 const t = orderTotals(order);
 const customers = await customerOptions(d, orders);
 const varieties = await d.select().from(s.varieties).orderBy(asc(s.varieties.name));
+const stock = await varietyStock(d, orders);
 const asInput: OrderInput = posted ?? {
   status: order.status === 'preorder' ? 'preorder' : 'delivered',
   customerId: order.customerId, newCustomer: false,
@@ -116,7 +117,7 @@ const isSaveErr = action === 'save' && errors.length > 0;
     ) : (
       <div class="desk:min-h-0 desk:flex-1">
         <OrderForm mode={order.status === 'preorder' ? 'preorder' : 'delivered'} input={asInput} customers={customers}
-          varieties={varieties} errors={isSaveErr ? errors : []} isEdit fit backHref={listHref(order.status)} />
+          varieties={varieties} stock={stock} errors={isSaveErr ? errors : []} isEdit fit backHref={listHref(order.status)} />
       </div>
     )}
 

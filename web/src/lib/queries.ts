@@ -1,7 +1,7 @@
 import { asc, desc } from 'drizzle-orm';
 import * as s from '../db/schema';
 import type { DB } from './db';
-import { customerTotalDebt, familyBalance, lastDiscountPct } from './calc';
+import { customerTotalDebt, familyBalance, lastDiscountPct, stockByVariety } from './calc';
 
 export type OrderFull = typeof s.orders.$inferSelect & {
   items: (typeof s.orderItems.$inferSelect)[];
@@ -9,6 +9,7 @@ export type OrderFull = typeof s.orders.$inferSelect & {
 };
 export type ExpenseFull = typeof s.expenses.$inferSelect & { payments: (typeof s.expensePayments.$inferSelect)[] };
 export type CustomerOption = { id: number; name: string; phone: string; address: string; debt: number; ledger: number; lastDiscountPct: number };
+export type VarietyStock = Record<number, { onHand: number; reserved: number; available: number }>;
 
 function groupBy<T, K>(xs: T[], key: (x: T) => K) {
   const m = new Map<K, T[]>();
@@ -58,4 +59,12 @@ export async function customerOptions(d: DB, orders: OrderFull[]): Promise<Custo
     ledger: familyBalance(ledger.filter((l) => l.customerId === c.id)),
     lastDiscountPct: lastDiscountPct(orders, c.id),
   }));
+}
+
+// Tồn kho theo giống cho form đơn, dùng đúng công thức của trang Tồn kho.
+export async function varietyStock(d: DB, orders: OrderFull[]): Promise<VarietyStock> {
+  const moves = await d.select().from(s.stockMoves).orderBy(asc(s.stockMoves.id));
+  const out: VarietyStock = {};
+  for (const [varietyId, x] of stockByVariety(moves, orders)) out[varietyId] = x;
+  return out;
 }

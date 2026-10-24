@@ -4,7 +4,7 @@ import OrderForm from '../../components/OrderForm.astro';
 import { db } from '../../lib/db';
 import * as s from '../../db/schema';
 import { asc, eq } from 'drizzle-orm';
-import { loadOrders, customerOptions } from '../../lib/queries';
+import { loadOrders, customerOptions, varietyStock } from '../../lib/queries';
 import { parseOrderForm, createOrder, type OrderInput } from '../../lib/orders';
 
 const d = db();
@@ -26,7 +26,8 @@ if (Astro.request.method === 'POST') {
 const orders = await loadOrders(d);
 const customers = await customerOptions(d, orders);
 const varieties = await d.select().from(s.varieties).where(eq(s.varieties.active, true)).orderBy(asc(s.varieties.name));
+const stock = await varietyStock(d, orders);
 ---
 <Layout title="Giao hàng" fit>
-  <OrderForm mode="delivered" input={input} customers={customers} varieties={varieties} errors={errors} fit backHref="/" />
+  <OrderForm mode="delivered" input={input} customers={customers} varieties={varieties} stock={stock} errors={errors} fit backHref="/" />
 </Layout>
