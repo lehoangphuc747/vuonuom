@@ -75,8 +75,12 @@ describe('parseOrderForm', () => {
     const { errors } = parseOrderForm(fd({ ...base, variety_id: [''], qty: [''], unit: [''], price: [''] }), 'delivered', false);
     expect(errors).toContain('Phải có ít nhất 1 loại giống với số lượng > 0.');
   });
-  it('công nợ cũ chỉ áp cho khách mới', () => {
-    const { input } = parseOrderForm(fd({ ...base, opening: '999' }), 'delivered', false);
-    expect(input.opening).toBe(0);
+  it('nợ cũ ghi thêm được cho cả khách đã có (không phải khi sửa đơn)', () => {
+    expect(parseOrderForm(fd({ ...base, opening: '999' }), 'delivered', false).input.opening).toBe(999);
+    expect(parseOrderForm(fd({ ...base, opening: '999' }), 'delivered', true).input.opening).toBe(0);
+  });
+  it('khách lẻ không ghi nợ cũ được', () => {
+    const { errors } = parseOrderForm(fd({ ...base, customer_id: '', ship_name: '', opening: '999', discount_value: '0', deposit: '1.900.000' }), 'delivered', false);
+    expect(errors).toContain('Chọn hoặc nhập tên khách để ghi nợ cũ (khách lẻ không có công nợ).');
   });
 });

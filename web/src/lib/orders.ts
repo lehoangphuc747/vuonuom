@@ -17,7 +17,7 @@ export type OrderInput = {
   discount: number;
   deposit: number;
   depositMethod: 'cash' | 'transfer';
-  /** Công nợ cũ của khách MỚI (VNĐ) — chỉ ghi sổ khi newCustomer. */
+  /** Nợ cũ ghi thêm cho khách (khách mới hoặc khách đã có) — vào sổ ghi nợ riêng, không phải doanh thu. */
   opening: number;
   items: { varietyId: number; qty: number; unit: string; price: number }[];
 };
@@ -38,7 +38,7 @@ export function parseOrderForm(f: FormData, status: 'preorder' | 'delivered', is
   const newCustomer = legacyNew || (typedId <= 0 && !nameIsWalkIn);
   const customerId = !newCustomer && typedId > 0 ? typedId : null;
   const isWalkIn = customerId === null && !newCustomer;
-  const opening = newCustomer ? toInt(f.get('opening')) : 0;
+  const opening = isEdit ? 0 : toInt(f.get('opening'));
   const discountMode = str(f, 'discount_mode') === 'vnd' ? 'vnd' : 'pct';
   const discountValue = str(f, 'discount_value');
   const { gross } = orderTotals({ discount: 0, items, payments: [] });
@@ -59,9 +59,10 @@ export function parseOrderForm(f: FormData, status: 'preorder' | 'delivered', is
   };
 
   // Khách mới + công nợ cũ + không có sản phẩm = chỉ lưu khách và nợ cũ (hợp lệ).
-  const onlyOpening = newCustomer && opening > 0 && !isEdit;
+  const onlyOpening = opening > 0 && !isEdit;
   if (items.length === 0 && !onlyOpening) errors.push('Phải có ít nhất 1 loại giống với số lượng > 0.');
   if (opening < 0) errors.push('Công nợ cũ không được âm.');
+  if (opening > 0 && isWalkIn) errors.push('Chọn hoặc nhập tên khách để ghi nợ cũ (khách lẻ không có công nợ).');
   if (newCustomer && !shipName) errors.push('Nhập tên khách mới.');
   if (discount < 0 || discount > gross) errors.push('Giảm giá không được lớn hơn tổng tiền hàng.');
   if (status === 'preorder' && isWalkIn) errors.push('Đặt trước phải chọn hoặc nhập khách hàng.');
@@ -91,8 +92,8 @@ export type OrderResult = { orderId: number | null; customerId: number | null };
 
 export async function createOrder(d: DB, input: OrderInput): Promise<OrderResult> {
   const customerId = await resolveCustomer(d, input);
-  // Công nợ cũ của khách mới → sổ ghi nợ riêng.
-  if (input.newCustomer && input.opening > 0 && customerId)
+  // Nợ cũ ghi thêm → sổ ghi nợ riêng của khách.
+  if (input.opening > 0 && customerId)
     await d.insert(s.familyLedger).values({
       customerId, date: input.deliveryDate, kind: 'lend', item: 'Nợ cũ', amount: input.opening,
     });

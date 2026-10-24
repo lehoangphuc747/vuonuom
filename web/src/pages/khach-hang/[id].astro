@@ -5,7 +5,7 @@ import { db } from '../../lib/db';
 import * as s from '../../db/schema';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { loadOrders } from '../../lib/queries';
-import { allocateFifo, customerDebt, customerTotalDebt, familyBalance, orderTotals } from '../../lib/calc';
+import { allocateCollection, customerDebt, customerTotalDebt, familyBalance, orderTotals } from '../../lib/calc';
 import { dmy, today, toInt, vnd } from '../../lib/format';
 
 // 'collect' là dữ liệu cũ, vẫn hiển thị nhưng không còn cho chọn.
@@ -17,6 +17,9 @@ const [c] = await d.select().from(s.customers).where(eq(s.customers.id, id));
 if (!c) return new Response('Không tìm thấy khách', { status: 404 });
 let error = '';
 const ok = Astro.url.searchParams.get('ok') === '1';
+const sp = Astro.url.searchParams;
+const collected = toInt(sp.get('thu'));
+const collectedLedger = toInt(sp.get('no_cu'));
 let orders = (await loadOrders(d)).filter((o) => o.customerId === id);
 let ledgerRows = await d.select().from(s.familyLedger)
   .where(eq(s.familyLedger.customerId, id)).orderBy(desc(s.familyLedger.date), desc(s.familyLedger.id));
@@ -42,13 +45,16 @@ if (Astro.request.method === 'POST') {
   }
   if (a === 'collect') {
     const amount = toInt(f.get('amount'));
-    const { allocations, leftover } = allocateFifo(orders, amount);
+    const { ledger, allocations, leftover } = allocateCollection(orders, familyBalance(ledgerRows), amount);
     if (amount <= 0) error = 'Số tiền phải lớn hơn 0.';
-    else if (leftover > 0) error = `Khách chỉ còn nợ đơn hàng ${vnd(amount - leftover)} đ. Nhập số nhỏ hơn hoặc bằng.`;
+    else if (leftover > 0) error = `Khách chỉ còn nợ ${vnd(amount - leftover)} đ. Nhập số nhỏ hơn hoặc bằng.`;
     else {
       const date = String(f.get('date') || today());
-      await d.batch(allocations.map((x) => d.insert(s.payments).values({ orderId: x.orderId, amount: x.amount, date, method: 'cash', note: 'Thu nợ' })) as [any, ...any[]]);
-      return Astro.redirect(`/khach-hang/${id}`);
+      // Một khoản thu = một lượt ghi duy nhất (nợ cũ + các đơn): hoặc ghi đủ, hoặc không ghi gì.
+      const stmts: any[] = allocations.map((x) => d.insert(s.payments).values({ orderId: x.orderId, amount: x.amount, date, method: 'cash', note: 'Thu nợ' }));
+      if (ledger > 0) stmts.push(d.insert(s.familyLedger).values({ customerId: id, date, kind: 'repay', item: 'Thu nợ', amount: ledger }));
+      await d.batch(stmts as [any, ...any[]]);
+      return Astro.redirect(`/khach-hang/${id}?thu=${amount}&no_cu=${ledger}`);
     }
   }
   if (a === 'ledger-add') {
@@ -56,6 +62,7 @@ if (Astro.request.method === 'POST') {
     const amount = toInt(str('amount'));
     if (!(kind in KIND)) error = 'Chọn loại.';
     else if (amount <= 0) error = 'Nhập số tiền.';
+    else if (kind === 'repay' && amount > familyBalance(ledgerRows)) error = `Sổ ghi nợ riêng chỉ còn ${vnd(Math.max(familyBalance(ledgerRows), 0))} đ, không thể trả ${vnd(amount)} đ. Nợ của các đơn hàng thì dùng "Thu nợ".`;
     else {
       await d.insert(s.familyLedger).values({ customerId: id, date: str('date') || today(), kind, item: str('item'), amount });
       return Astro.redirect(`/khach-hang/${id}`);
@@ -69,11 +76,14 @@ if (Astro.request.method === 'POST') {
 const orderDebt = customerDebt(orders, id);
 const ledgerBalance = familyBalance(ledgerRows);
 const totalDebt = customerTotalDebt(orders, ledgerRows, id);
-const anyDebt = orders.some((o) => o.status === 'delivered' && orderTotals(o).due > 0);
+// Số dư sau từng dòng sổ (theo thứ tự thời gian) để dễ soát lệch.
+const running = new Map<number, number>();
+{ let b = 0; for (const r of [...ledgerRows].sort((x, y) => x.date.localeCompare(y.date) || x.id - y.id)) { b += r.kind === 'repay' ? -r.amount : r.amount; running.set(r.id, b); } }
 ---
 <Layout title={c.name} back="/khach-hang">
   <div class="flex flex-col gap-2">
     {ok && <div class="ok shrink-0">Đã lưu khách và công nợ cũ.</div>}
+    {collected > 0 && <div class="ok shrink-0">Đã thu {vnd(collected)} đ{collectedLedger > 0 ? `: trừ nợ cũ ${vnd(collectedLedger)} đ, trừ đơn hàng ${vnd(collected - collectedLedger)} đ` : ' (trừ đơn hàng cũ trước)'}.</div>}
     {error && <div class="err shrink-0">{error}</div>}
 
     <div class="card grid gap-2 sm:grid-cols-3">
@@ -95,11 +105,11 @@ const anyDebt = orders.some((o) => o.status === 'delivered' && orderTotals(o).du
       </div>
     </form>
 
-    {anyDebt && (
+    {totalDebt > 0 && (
       <form method="post" class="card flex flex-wrap items-end gap-2">
         <input type="hidden" name="_action" value="collect" />
-        <div><span class="block text-base font-bold">Thu nợ (trừ đơn cũ trước)</span>
-          <input class="input money" name="amount" inputmode="numeric" value={vnd(orderDebt)} /></div>
+        <div><span class="block text-base font-bold">Thu nợ (trừ nợ cũ trước, rồi đơn cũ → mới)</span>
+          <input class="input money" name="amount" inputmode="numeric" value={vnd(totalDebt)} /></div>
         <div><span class="block text-base font-bold">Ngày</span><DateInput name="date" value={today()} /></div>
         <button class="btn btn-cyan">Thu nợ</button>
       </form>
@@ -138,7 +148,7 @@ const anyDebt = orders.some((o) => o.status === 'delivered' && orderTotals(o).du
       </form>
       <div class="overflow-x-auto">
         <table class="tbl">
-          <thead><tr><th>Ngày</th><th>Loại</th><th>Nội dung</th><th class="text-right">Số tiền</th><th class="w-20"></th></tr></thead>
+          <thead><tr><th>Ngày</th><th>Loại</th><th>Nội dung</th><th class="text-right">Số tiền</th><th class="text-right">Số dư sau</th><th class="w-20"></th></tr></thead>
           <tbody>
             {ledgerRows.map((r) => (
               <tr>
@@ -146,16 +156,17 @@ const anyDebt = orders.some((o) => o.status === 'delivered' && orderTotals(o).du
                 <td>{KIND[r.kind]}</td>
                 <td>{r.item}</td>
                 <td class:list={['text-right tabular-nums', r.kind === 'repay' && 'text-green']}>{r.kind === 'repay' ? '−' : ''}{vnd(r.amount)}</td>
+                <td class="text-right tabular-nums text-label2">{vnd(running.get(r.id) ?? 0)}</td>
                 <td>
                   <form method="post" onsubmit="return confirm('Xóa dòng này?')">
                     <input type="hidden" name="_action" value="ledger-delete" />
                     <input type="hidden" name="id" value={r.id} />
-                    <button class="border border-xl-line bg-xl-pink px-2 text-sm font-bold">Xóa</button>
+                    <button class="btn-sm bg-xl-pink ">Xóa</button>
                   </form>
                 </td>
               </tr>
             ))}
-            {ledgerRows.length === 0 && <tr><td colspan="5" class="text-label2">Chưa có dòng nào.</td></tr>}
+            {ledgerRows.length === 0 && <tr><td colspan="6" class="text-label2">Chưa có dòng nào.</td></tr>}
           </tbody>
         </table>
       </div>

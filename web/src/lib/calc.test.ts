@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  orderTotals, customerDebt, allocateFifo, stockByVariety, periodReport,
+  orderTotals, customerDebt, allocateFifo, allocateCollection, stockByVariety, periodReport,
   monthlySales, monthlyFlow, familyBalance, expenseDue, lastDiscountPct, customerTotalDebt, allCustomerDebt, type OrderLike,
 } from './calc';
 
@@ -40,6 +40,28 @@ describe('allocateFifo', () => {
       allocations: [{ orderId: 1, amount: 1_000 }, { orderId: 2, amount: 1_500 }], leftover: 0 });
   });
   it('trả dư → leftover', () => expect(allocateFifo(orders, 10_000).leftover).toBe(1_000));
+});
+
+describe('allocateCollection', () => {
+  const orders = [
+    o({ id: 2, deliveryDate: '2026-02-01', items: [{ varietyId: 1, qty: 1, price: 3_000 }] }),
+    o({ id: 1, deliveryDate: '2026-01-01', items: [{ varietyId: 1, qty: 1, price: 1_000 }] }),
+  ];
+  it('trừ nợ cũ (sổ ghi nợ) trước, rồi đơn cũ → mới', () => {
+    const r = allocateCollection(orders, 500, 1_200);
+    expect(r.ledger).toBe(500);
+    expect(r.allocations).toEqual([{ orderId: 1, amount: 700 }]);
+    expect(r.leftover).toBe(0);
+  });
+  it('không có nợ cũ → như allocateFifo', () => {
+    expect(allocateCollection(orders, 0, 2_500)).toEqual({ ledger: 0, ...allocateFifo(orders, 2_500) });
+  });
+  it('sổ ghi nợ âm (khách dư tiền) không bị cộng vào khoản thu', () => {
+    expect(allocateCollection(orders, -300, 1_000).ledger).toBe(0);
+  });
+  it('thu vượt tổng nợ → leftover', () => {
+    expect(allocateCollection(orders, 500, 10_000).leftover).toBe(10_000 - 500 - 4_000);
+  });
 });
 
 describe('stockByVariety', () => {

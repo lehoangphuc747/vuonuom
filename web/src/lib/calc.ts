@@ -48,6 +48,16 @@ export function allocateFifo(orders: OrderLike[], amount: number) {
   return { allocations, leftover };
 }
 
+/**
+ * Chia 1 khoản thu của khách: nợ cũ trong sổ ghi nợ riêng trước (đó là nợ có từ trước đơn),
+ * phần còn lại trừ các đơn đã giao từ cũ đến mới. `leftover` > 0 = thu vượt tổng nợ.
+ */
+export function allocateCollection(orders: OrderLike[], ledgerBalance: number, amount: number) {
+  const ledger = Math.min(Math.max(ledgerBalance, 0), amount);
+  const { allocations, leftover } = allocateFifo(orders, amount - ledger);
+  return { ledger, allocations, leftover };
+}
+
 export function stockByVariety(moves: { varietyId: number; qty: number }[], orders: OrderLike[]) {
   const m = new Map<number, { onHand: number; reserved: number; available: number }>();
   const get = (id: number) => {
