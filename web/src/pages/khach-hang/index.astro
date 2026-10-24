@@ -14,7 +14,7 @@ list.sort((a, b) => b.debt - a.debt || a.name.localeCompare(b.name, 'vi'));
 const total = sum(list.map((c) => c.debt));
 const json = (x: unknown) => JSON.stringify(x).replace(/</g, '\\u003c');
 ---
-<Layout title="Khách hàng">
+<Layout title="Khách hàng" back="/khac">
   <div class="flex flex-col gap-2">
     <form method="get" class="card grid shrink-0 gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
       <div><span class="block text-base font-bold">Tên hoặc SĐT</span>

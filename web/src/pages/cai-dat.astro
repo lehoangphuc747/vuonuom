@@ -43,7 +43,7 @@ if (Astro.request.method === 'POST') {
 }
 const [cfg, vs] = await Promise.all([loadSettings(d), d.select().from(s.varieties).orderBy(asc(s.varieties.name))]);
 ---
-<Layout title="Cài đặt">
+<Layout title="Cài đặt" back="/khac">
   {error && <p class="err mb-4">{error}</p>}
   <section class="card mb-6">
     <h2 class="mb-3 font-semibold">Loại giống</h2>
@@ -93,7 +93,7 @@ const [cfg, vs] = await Promise.all([loadSettings(d), d.select().from(s.varietie
   <div class="mt-4 flex">
     <a href="/khac" class="btn btn-yellow px-6">Quay lại</a>
   </div>
-  <script is:inline src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script is:inline defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script is:inline>
     const msg = (t, err) => { const m = document.getElementById('backup-msg'); m.textContent = t; m.className = 'mt-2 text-sm ' + (err ? 'text-red' : 'text-green'); };
     document.getElementById('export-xlsx').addEventListener('click', async () => {

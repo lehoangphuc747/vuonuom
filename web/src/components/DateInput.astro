@@ -8,11 +8,11 @@ const [y, m, d] = iso.split('-').map(Number);
 const l = solarToLunar(d, m, y);
 const p2 = (n: number) => String(n).padStart(2, '0');
 ---
-<div class="date-field relative" data-date-field>
+<div class="date-field relative min-w-[13.5rem]" data-date-field>
   <input type="hidden" name={name} id={id} value={iso} />
-  <button type="button" class="input flex items-center justify-between gap-2 text-left" data-open>
+  <button type="button" class="input flex items-center justify-between gap-2 whitespace-nowrap text-left" data-open>
     <span data-solar>{`${p2(d)}/${p2(m)}/${y}`}</span>
-    {showLunar && <span data-lunar class="rounded border border-xl-line bg-xl-bg px-1.5 text-sm font-semibold text-[#555]">{`${p2(l.day)}/${p2(l.month)}${l.leap ? 'N' : ''} ÂL`}</span>}
+    {showLunar && <span data-lunar class="shrink-0 whitespace-nowrap rounded border border-xl-line bg-xl-bg px-1.5 text-sm font-semibold text-[#555]">{`${p2(l.day)}/${p2(l.month)}${l.leap ? 'N' : ''} ÂL`}</span>}
   </button>
   <div data-pop hidden class="fixed inset-x-0 bottom-0 z-50 rounded-xl border border-xl-line bg-white p-2 shadow-lg md:absolute md:inset-x-auto md:bottom-auto md:left-0 md:top-full md:mt-1 md:w-[22rem]"></div>
 </div>

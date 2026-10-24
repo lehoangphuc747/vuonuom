@@ -29,6 +29,10 @@ export async function loadOrders(d: DB): Promise<OrderFull[]> {
     d.select().from(s.orderItems).orderBy(asc(s.orderItems.id)),
     d.select().from(s.payments).orderBy(asc(s.payments.date), asc(s.payments.id)),
   ]);
+  return buildOrders(rows, items, pays);
+}
+
+function buildOrders(rows: (typeof s.orders.$inferSelect)[], items: (typeof s.orderItems.$inferSelect)[], pays: (typeof s.payments.$inferSelect)[]): OrderFull[] {
   const ib = groupBy(items, (i) => i.orderId);
   const pb = groupBy(pays, (p) => p.orderId);
   return rows.map((o) => ({ ...o, items: ib.get(o.id) ?? [], payments: pb.get(o.id) ?? [] }));
@@ -53,12 +57,33 @@ export async function customerOptions(d: DB, orders: OrderFull[]): Promise<Custo
     d.select().from(s.customers).orderBy(asc(s.customers.name)),
     d.select().from(s.familyLedger).orderBy(asc(s.familyLedger.id)),
   ]);
+  return buildCustomers(cs, ledger, orders);
+}
+
+function buildCustomers(cs: (typeof s.customers.$inferSelect)[], ledger: (typeof s.familyLedger.$inferSelect)[], orders: OrderFull[]): CustomerOption[] {
   return cs.map((c) => ({
     id: c.id, name: c.name, phone: c.phone, address: c.address,
     debt: customerTotalDebt(orders, ledger, c.id),
     ledger: familyBalance(ledger.filter((l) => l.customerId === c.id)),
     lastDiscountPct: lastDiscountPct(orders, c.id),
   }));
+}
+
+// Mọi dữ liệu mà form đơn cần, trong MỘT lượt gọi D1 (batch) thay vì 3–4 lượt nối tiếp.
+export async function loadFormData(d: DB) {
+  const [rows, items, pays, cs, ledger, moves, varieties] = await d.batch([
+    d.select().from(s.orders).orderBy(desc(s.orders.deliveryDate), desc(s.orders.id)),
+    d.select().from(s.orderItems).orderBy(asc(s.orderItems.id)),
+    d.select().from(s.payments).orderBy(asc(s.payments.date), asc(s.payments.id)),
+    d.select().from(s.customers).orderBy(asc(s.customers.name)),
+    d.select().from(s.familyLedger).orderBy(asc(s.familyLedger.id)),
+    d.select().from(s.stockMoves).orderBy(asc(s.stockMoves.id)),
+    d.select().from(s.varieties).orderBy(asc(s.varieties.name)),
+  ]);
+  const orders = buildOrders(rows, items, pays);
+  const stock: VarietyStock = {};
+  for (const [varietyId, x] of stockByVariety(moves, orders)) stock[varietyId] = x;
+  return { orders, customers: buildCustomers(cs, ledger, orders), varieties, moves, stock };
 }
 
 // Tồn kho theo giống cho form đơn, dùng đúng công thức của trang Tồn kho.

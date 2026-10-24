@@ -1,24 +1,21 @@
 ---
 import '../styles/global.css';
-interface Props { title: string; fit?: boolean; home?: boolean }
-const { title, fit = false, home = false } = Astro.props;
+interface Props { title: string; fit?: boolean; home?: boolean; back?: string | false }
+const { title, fit = false, home = false, back = '/' } = Astro.props;
 ---
 <!doctype html>
 <html lang="vi">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" href="/brand/logo.png" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/brand/logo.png" />
     <title>{title} · Vườn Ươm</title>
   </head>
   <body class:list={['min-h-screen', fit && 'desk:flex desk:h-dvh desk:flex-col']}>
-    <header class="flex h-11 shrink-0 items-center gap-3 bg-brand-navy px-3 text-white shadow-sm print:hidden">
-      {!home && <a href="/" class="font-bold text-brand-peach hover:text-white">🏠 Trang chủ</a>}
-      <span class="truncate text-base font-bold">{title}</span>
-    </header>
-    <main class:list={['mx-auto w-full max-w-7xl p-2 md:p-4 print:max-w-none print:p-0', fit && 'desk:min-h-0 desk:flex-1']}>
-      <slot />
+    <main class:list={['mx-auto w-full max-w-7xl p-2 md:p-4 print:max-w-none print:p-0', fit && 'desk:flex desk:min-h-0 desk:flex-1 desk:flex-col']}>
+      {!home && back !== false && <a href={back} data-astro-prefetch="tap" class="btn btn-yellow mb-2 min-h-10 w-fit shrink-0 px-3 text-base print:hidden">← Quay lại</a>}
+      <div class:list={[fit && 'desk:min-h-0 desk:flex-1']}><slot /></div>
     </main>
   </body>
 </html>

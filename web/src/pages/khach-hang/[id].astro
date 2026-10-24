@@ -71,7 +71,7 @@ const ledgerBalance = familyBalance(ledgerRows);
 const totalDebt = customerTotalDebt(orders, ledgerRows, id);
 const anyDebt = orders.some((o) => o.status === 'delivered' && orderTotals(o).due > 0);
 ---
-<Layout title={c.name}>
+<Layout title={c.name} back="/khach-hang">
   <div class="flex flex-col gap-2">
     {ok && <div class="ok shrink-0">Đã lưu khách và công nợ cũ.</div>}
     {error && <div class="err shrink-0">{error}</div>}

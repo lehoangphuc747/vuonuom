@@ -10,10 +10,10 @@ const p2 = (n: number) => String(n).padStart(2, '0');
 ---
 <Layout title="Vườn Ươm" home>
   <div class="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
-    <a href="/giao-hang" class="menu-btn btn-green">Giao Hàng</a>
-    <a href="/tim-kiem" class="menu-btn btn-cyan">Tìm Kiếm</a>
-    <a href="/nhan-cong" class="menu-btn btn-yellow">Nhân công</a>
-    <a href="/khac" class="menu-btn btn-peach">Khác</a>
+    <a href="/giao-hang" data-astro-prefetch="hover" class="menu-btn btn-green">Giao Hàng</a>
+    <a href="/tim-kiem" data-astro-prefetch="hover" class="menu-btn btn-cyan">Tìm Kiếm</a>
+    <a href="/nhan-cong" data-astro-prefetch="hover" class="menu-btn btn-yellow">Nhân công</a>
+    <a href="/khac" data-astro-prefetch="hover" class="menu-btn btn-peach">Khác</a>
     <a href="/cdn-cgi/access/logout" class="menu-btn btn-pink md:col-span-2">Đăng xuất</a>
   </div>
   <p class="mt-4 text-sm text-label2">Hôm nay {dmy(d0)} · {p2(l.day)}/{p2(l.month)} Âm lịch</p>

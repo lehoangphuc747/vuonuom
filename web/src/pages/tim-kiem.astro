@@ -3,7 +3,7 @@ import Layout from '../layouts/Layout.astro';
 import DateInput from '../components/DateInput.astro';
 import { db } from '../lib/db';
 import * as s from '../db/schema';
-import { loadOrders, customerOptions } from '../lib/queries';
+import { loadFormData } from '../lib/queries';
 import { orderTotals, stockByVariety, sum } from '../lib/calc';
 import { dmy, vnd, today } from '../lib/format';
 
@@ -18,10 +18,7 @@ const q = (p.get('q') ?? '').trim().toLowerCase();
 const ok = p.get('ok') === '1';
 const back = Astro.url.pathname + Astro.url.search;
 
-const [orders, varieties, moves] = await Promise.all([
-  loadOrders(d), d.select().from(s.varieties), d.select().from(s.stockMoves),
-]);
-const customers = await customerOptions(d, orders);
+const { orders, varieties, moves, customers } = await loadFormData(d);
 const vname = new Map(varieties.map((v) => [v.id, v.name]));
 const json = (x: unknown) => JSON.stringify(x).replace(/</g, '\\u003c');
 
@@ -48,7 +45,7 @@ for (const o of list) {
 }
 const orderJson = (f: Flat) => json({
   id: f.o.id, name: f.o.shipName || 'Khách lẻ', date: f.o.deliveryDate, phone: f.o.shipPhone,
-  total: f.t.payable, paid: f.t.paid, due: f.t.due, status: f.o.status,
+  total: f.t.payable, paid: f.t.paid, due: f.t.due, status: f.o.status, cid: f.o.customerId,
 });
 
 const headers = isPre
@@ -72,7 +69,7 @@ for (const f of flat) {
          class:list={['btn min-h-14 flex-1 text-xl btn-cyan', isPre && 'border-2 border-black']}>Đặt trước</a>
     </div>
 
-    <form method="get" class="card shrink-0 grid gap-2 md:grid-cols-[9rem_9rem_1fr_auto_auto] md:items-end">
+    <form method="get" class="card shrink-0 grid gap-2 md:grid-cols-[13.5rem_13.5rem_1fr_auto_auto] md:items-end">
       <input type="hidden" name="loai" value={loai} />
       <div><span class="block text-base font-bold">Từ ngày</span><DateInput name="from" value={from} /></div>
       <div><span class="block text-base font-bold">Đến ngày</span><DateInput name="to" value={to} /></div>
@@ -187,7 +184,9 @@ for (const f of flat) {
         </label>
         <button class="btn btn-cyan">Lưu</button>
       </form>
+      <p id="x-pay-err" class="err mt-2" hidden></p>
     </div>
+    <p id="x-paid-full" class="mt-3 text-base font-bold text-green" hidden>Đơn này đã thanh toán đủ. <a id="x-cust" class="text-brand-olive underline" href="#">Thu nợ cũ của khách →</a></p>
     <form id="x-deliver-form" method="post" hidden>
       <input type="hidden" name="_action" value="deliver" />
       <input type="hidden" name="back" value={back} />
@@ -202,14 +201,15 @@ for (const f of flat) {
   </datalist>
 
   <script type="application/json" id="rows-data" set:html={json(rowsData)} />
-  <script is:inline src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script is:inline defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script>
     const $ = (sel: string) => document.querySelector(sel) as HTMLElement;
     const dlg = document.querySelector('#xu-ly') as HTMLDialogElement;
     const isPre = dlg.dataset.pre === '1';
     const fmt = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
     const dmy = (iso: string) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
-    type Order = { id: number; name: string; date: string; phone: string; total: number; paid: number; due: number };
+    type Order = { id: number; name: string; date: string; phone: string; total: number; paid: number; due: number; cid: number | null };
+    let curDue = 0;
 
     function openDialog(o: Order) {
       $('#x-name').textContent = o.name;
@@ -225,7 +225,14 @@ for (const f of flat) {
       ($('#x-deliver-form') as HTMLFormElement).action = `/hoa-don/${o.id}`;
       const amount = document.querySelector('#x-amount') as HTMLInputElement;
       amount.value = fmt(o.due > 0 ? o.due : 0);
+      curDue = o.due;
       $('#x-pay').hidden = true;
+      $('#x-pay-err').hidden = true;
+      // Đơn đã đủ tiền thì không có gì để trả; gợi ý thu nợ ở trang khách.
+      const full = !isPre && o.due <= 0;
+      $('#x-pay-open').hidden = isPre || full;
+      $('#x-paid-full').hidden = !full;
+      if (o.cid) ($('#x-cust') as HTMLAnchorElement).href = `/khach-hang/${o.cid}`; else $('#x-cust').hidden = true;
       dlg.showModal();
     }
 
@@ -235,12 +242,20 @@ for (const f of flat) {
       openDialog(JSON.parse(tr.dataset.order) as Order);
     });
 
+    ($('#x-pay-form') as HTMLFormElement).addEventListener('submit', (e) => {
+      const v = Number((document.querySelector('#x-amount') as HTMLInputElement).value.replace(/\D/g, ''));
+      const err = $('#x-pay-err');
+      if (v <= 0 || v > curDue) {
+        e.preventDefault();
+        err.textContent = v <= 0 ? 'Nhập số tiền lớn hơn 0.' : `Không được trả vượt số còn nợ của đơn (${fmt(curDue)} đ).`;
+        err.hidden = false;
+      }
+    });
     $('#x-pay-open').addEventListener('click', () => { $('#x-pay').hidden = false; });
     $('#x-close').addEventListener('click', () => dlg.close());
     $('#x-deliver').addEventListener('click', () => ($('#x-deliver-form') as HTMLFormElement).requestSubmit());
 
     if (isPre) {
-      $('#x-pay-open').hidden = true;
       $('#x-print').textContent = 'In phiếu';
       $('#x-edit').textContent = 'Sửa';
       ($('#x-cancel').querySelector('button') as HTMLElement).textContent = 'Hủy';

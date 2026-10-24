@@ -5,7 +5,7 @@ import DateInput from '../../components/DateInput.astro';
 import { db } from '../../lib/db';
 import * as s from '../../db/schema';
 import { asc, eq, sql } from 'drizzle-orm';
-import { loadOrders, customerOptions, varietyStock } from '../../lib/queries';
+import { loadFormData } from '../../lib/queries';
 import { parseOrderForm, updateOrder, type OrderInput } from '../../lib/orders';
 import { orderTotals } from '../../lib/calc';
 import { dmy, today, toInt, vnd } from '../../lib/format';
@@ -16,8 +16,8 @@ let errors: string[] = [];
 let action = '';
 let posted: OrderInput | undefined;
 
-const find = async () => (await loadOrders(d)).find((o) => o.id === id);
-let order = await find();
+let core = await loadFormData(d);
+let order = core.orders.find((o) => o.id === id);
 if (!order) return new Response('Không tìm thấy đơn', { status: 404 });
 
 const backUrl = (f: FormData) => {
@@ -76,12 +76,11 @@ if (Astro.request.method === 'POST') {
   }
 }
 
-const orders = await loadOrders(d);
-order = orders.find((o) => o.id === id)!;
+// Chỉ nạp lại khi POST đã ghi dữ liệu; GET dùng luôn lượt nạp đầu.
+if (Astro.request.method === 'POST') core = await loadFormData(d);
+const { customers, varieties, stock } = core;
+order = core.orders.find((o) => o.id === id)!;
 const t = orderTotals(order);
-const customers = await customerOptions(d, orders);
-const varieties = await d.select().from(s.varieties).orderBy(asc(s.varieties.name));
-const stock = await varietyStock(d, orders);
 const asInput: OrderInput = posted ?? {
   status: order.status === 'preorder' ? 'preorder' : 'delivered',
   customerId: order.customerId, newCustomer: false,
@@ -95,7 +94,7 @@ const asInput: OrderInput = posted ?? {
 const STATUS = { preorder: 'Đặt trước', delivered: 'Đã giao', cancelled: 'Đã hủy' } as const;
 const isSaveErr = action === 'save' && errors.length > 0;
 ---
-<Layout title={`Đơn #${id} · ${STATUS[order.status]}`} fit>
+<Layout title={`Đơn #${id} · ${STATUS[order.status]}`} fit back={false}>
   <div class="flex flex-col gap-2 desk:h-full desk:min-h-0">
     {isSaveErr && <div class="err shrink-0"><ul class="list-disc pl-5">{errors.map((e) => <li>{e}</li>)}</ul></div>}
 

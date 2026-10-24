@@ -60,7 +60,7 @@ const rowsData = [
   ...list.map((e, i) => [i + 1, dmy(e.date), e.item, e.price != null ? vnd(e.price) : '', e.unit, e.qty ?? '', vnd(e.total), isPaid(e) ? 'Đã thanh toán' : 'Chưa thanh toán', e.note]),
 ];
 ---
-<Layout title="Vật tư" fit>
+<Layout title="Vật tư" fit back="/khac">
   <div class="flex flex-col gap-2 desk:h-full desk:min-h-0">
     {error && <div class="err shrink-0">{error}</div>}
 
@@ -136,7 +136,7 @@ const rowsData = [
 
   <script type="application/json" id="last-data" set:html={json(Object.fromEntries(last))} />
   <script type="application/json" id="rows-data" set:html={json(rowsData)} />
-  <script is:inline src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script is:inline defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script>
     const fmt = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
     const int = (s: string) => Number(s.replace(/[^\d-]/g, '')) || 0;
