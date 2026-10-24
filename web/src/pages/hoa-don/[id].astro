@@ -166,7 +166,7 @@ const isSaveErr = action === 'save' && errors.length > 0;
       </table>
 
       {order.status !== 'cancelled' && t.due > 0 && (
-        <form method="post" class="mt-2 grid gap-2 sm:grid-cols-[1fr_11rem_11rem_auto] sm:items-end">
+        <form method="post" class="mt-2 grid gap-2 sm:grid-cols-[1fr_13.5rem_11rem_auto] sm:items-end">
           <input type="hidden" name="_action" value="pay" />
           <label><span class="block text-base font-bold">Số tiền</span>
             <input class="input money" name="amount" inputmode="numeric" value={vnd(t.due)} /></label>
