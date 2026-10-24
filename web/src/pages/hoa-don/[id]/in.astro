@@ -2,13 +2,14 @@
 import { db } from '../../../lib/db';
 import * as s from '../../../db/schema';
 import { loadOrders, loadSettings } from '../../../lib/queries';
-import { lineTotal, orderTotals } from '../../../lib/calc';
+import { customerTotalDebt, lineTotal, orderTotals } from '../../../lib/calc';
 import { dmy, toInt, vnd } from '../../../lib/format';
 import '../../../styles/global.css';
 
 const d = db();
 const id = toInt(Astro.params.id);
-const o = (await loadOrders(d)).find((x) => x.id === id);
+const [allOrders, ledger] = await Promise.all([loadOrders(d), d.select().from(s.familyLedger)]);
+const o = allOrders.find((x) => x.id === id);
 if (!o) return new Response('Không tìm thấy đơn', { status: 404 });
 const cfg = await loadSettings(d);
 const vname = new Map((await d.select().from(s.varieties)).map((v) => [v.id, v.name]));
@@ -16,6 +17,8 @@ const t = orderTotals(o);
 // Tên file PDF khi "Lưu dưới dạng PDF": PhieuGiaoHang_<số>_<khách>_<ngày>
 const slug = (o.shipName || 'Khach le').normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').replace(/[^\w]+/g, '-');
 const fileName = `PhieuGiaoHang_${id}_${slug}_${o.deliveryDate}`;
+// Nợ cũ của khách trước đơn này (nợ các đơn khác + sổ ghi nợ riêng), để khách thấy tổng còn nợ.
+const oldDebt = o.customerId ? customerTotalDebt(allOrders, ledger, o.customerId) - (o.status === 'delivered' ? t.due : 0) : 0;
 const bank = {
   name: cfg.bank_name || 'Vietcombank',
   account: cfg.bank_account || '0561000622321',
@@ -76,7 +79,9 @@ const ship = o.deliveryMethod === 'ship';
             <p>Địa chỉ giao: {o.shipAddress || '………………………………………'}</p>
           </div>
           <div>
-            <p>Phương thức giao : {ship ? '[x] Giao tận nơi  [ ] Khách đến lấy' : '[ ] Giao tận nơi  [x] Khách đến lấy'}</p>
+            <p>Phương thức giao :</p>
+            <p class="pl-4">{ship ? '[x]' : '[ ]'} Giao tận nơi</p>
+            <p class="pl-4">{ship ? '[ ]' : '[x]'} Khách đến lấy</p>
             <p>Ghi chú : {o.note || '………………………………………'}</p>
           </div>
         </section>
@@ -128,6 +133,18 @@ const ship = o.deliveryMethod === 'ship';
                   <td class="px-3 py-1 text-right font-bold">CÒN LẠI</td>
                   <td class="px-3 py-1 text-right text-[24px] font-bold tabular-nums">{vnd(t.due)}</td>
                 </tr>
+                {oldDebt !== 0 && (
+                  <>
+                    <tr>
+                      <td class="px-3 py-1 text-right font-bold">CÔNG NỢ CŨ</td>
+                      <td class="px-3 py-1 text-right tabular-nums">{vnd(oldDebt)}</td>
+                    </tr>
+                    <tr class="border-t border-black">
+                      <td class="px-3 py-1 text-right font-bold">TỔNG CÒN NỢ</td>
+                      <td class="px-3 py-1 text-right text-[24px] font-bold tabular-nums">{vnd(oldDebt + (o.status === 'delivered' ? t.due : 0))}</td>
+                    </tr>
+                  </>
+                )}
               </tbody>
             </table>
           </div>
