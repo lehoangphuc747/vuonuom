@@ -125,7 +125,7 @@ const rowsData: (string | number)[][] = [
 
   <script type="application/json" id="chart-data" set:html={json(chartData)} />
   <script type="application/json" id="rows-data" set:html={json(rowsData)} />
-  <script is:inline defer src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <script is:inline src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
   <script is:inline defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script is:inline>
     const c = JSON.parse(document.getElementById('chart-data').textContent);
