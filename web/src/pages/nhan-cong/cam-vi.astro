@@ -237,7 +237,7 @@ const rowsData = [
     const recompute = () => {
       const vi = qty($<HTMLInputElement>('#f-qty').value);
       totalEl.value = fmt(Math.round(vi * int($<HTMLInputElement>('#f-price').value)));
-      thienEl.value = String(vi / 5);
+      thienEl.value = fmtQty(vi / 5);
     };
 
     // form.reset() không đụng tới chữ ngày hiển thị của DateInput, nên đặt lại qua event "datevalue".
@@ -278,7 +278,7 @@ const rowsData = [
       dlg.showModal();
     }));
     // Định dạng số do bộ xử lý chung (numberInput) lo; ở đây chỉ tính lại thành tiền.
-    document.querySelector('#add')!.addEventListener('input', () => recompute());
+    document.querySelector('#add')!.addEventListener('input', () => setTimeout(recompute)); // chờ bộ định dạng số chạy xong rồi mới đọc
 
     document.querySelector('#export')!.addEventListener('click', () => {
       const XLSX = (window as any).XLSX;

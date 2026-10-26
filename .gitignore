@@ -6,3 +6,4 @@ dist/
 Backup/
 .dev.vars
 graphify-out/
+backup/
