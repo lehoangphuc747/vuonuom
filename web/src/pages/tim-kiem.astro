@@ -95,7 +95,7 @@ for (const f of flat) {
           <div><div class="text-base font-bold">Tổng tiền</div><input class="input" readonly value={vnd(totPayable)} /></div>
           <div><div class="text-base font-bold">Đã thanh toán</div><input class="input" readonly value={vnd(totPaid)} /></div>
           <div><div class="text-base font-bold">Còn lại</div><input class:list={['input', totDue > 0 && 'text-red']} readonly value={vnd(totDue)} /></div>
-          <div><div class="text-base font-bold">Số lượng cây đã đặt (Thiên)</div><input class="input" readonly value={String(totQty)} /></div>
+          <div><div class="text-base font-bold">Số lượng Thiên đã đặt</div><input class="input" readonly value={String(totQty)} /></div>
         </>
       )}
     </div>
