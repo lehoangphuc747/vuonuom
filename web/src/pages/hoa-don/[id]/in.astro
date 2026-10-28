@@ -39,7 +39,7 @@ const ship = o.deliveryMethod === 'ship';
 <!doctype html>
 <html lang="vi">
 <head>
-  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta charset="utf-8" /><meta name="viewport" content="width=800" />
   <title>{fileName}</title>
   <style>
     @page { size: A4; margin: 10mm; }
@@ -70,7 +70,7 @@ const ship = o.deliveryMethod === 'ship';
         </header>
 
         <!-- 2. Thông tin khách -->
-        <section class="mt-4 grid gap-x-8 gap-y-1 text-[18px] md:grid-cols-2">
+        <section class="mt-4 grid gap-x-8 gap-y-1 text-[18px] grid-cols-2">
           <div>
             <p>Khách hàng: <b class="text-[26px]">{o.shipName || 'Khách lẻ'}</b></p>
             <p>Số điện thoại: {o.shipPhone || '…………………'}</p>
