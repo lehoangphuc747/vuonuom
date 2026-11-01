@@ -1,3 +1,8 @@
+## Quy ước của dự án
+
+Đọc `../CLAUDE.md` trước khi làm: lệnh chạy (không có `npm` trong PATH), dữ liệu local và dữ liệu thật,
+quy ước giao diện (nút Quay lại, icon lucide, điện thoại) và phiếu giao hàng.
+
 ## Development
 
 When starting the dev server, use background mode:

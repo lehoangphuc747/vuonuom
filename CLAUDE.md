@@ -7,9 +7,16 @@ Quản lý vườn: bán hàng, đặt trước, giao hàng, tồn kho, công nh
 - `vba-src/`, `vba-patch/` — bản Excel VBA cũ (tham chiếu, không phải nơi phát triển chính).
 
 ## Lệnh
-Chạy trong `web/`:
-- `npm test` — vitest
-- `npm run build` — astro build
+Chạy trong `web/`. Máy này không có `npm`/`npx` trong PATH, gọi thẳng bằng `node`:
+- Test: `node node_modules/vitest/vitest.mjs run`
+- Build: `node node_modules/astro/bin/astro.mjs build`
+- Deploy: build rồi `node node_modules/wrangler/bin/wrangler.js deploy` (worker `vuonuom.lphc664.workers.dev`). Chỉ deploy khi user bảo.
+- Dev server: cấu hình `vuonuom-web` trong `.claude/launch.json` (cổng 4400). Lần đầu khởi động chậm vì project nằm trên ổ NTFS gắn ngoài.
+
+## Dữ liệu
+- Local dev dùng D1 giả lập trong `web/.wrangler/` (dữ liệu thử, không phải dữ liệu thật). Tìm không ra đơn ở local thường là do dữ liệu local cũ, không phải lỗi.
+- Dữ liệu thật: `wrangler d1 execute vuonuom --remote`. Đọc thì được; ghi chỉ khi user yêu cầu rõ (vd. sửa một giá trị trong `settings`).
+- Web thật có Cloudflare Access chắn, không mở được để kiểm tra; kiểm ở local.
 
 ## Quy định nghiệp vụ
 - **Cắm vỉ**: 5 vỉ = 1 thiên. Số thiên không nhập tay, luôn tính từ số vỉ (`thienFromVi` trong `web/src/lib/expenses.ts`). Hiện chỉ có giống Makoto.
@@ -18,3 +25,17 @@ Chạy trong `web/`:
 ## Quy ước
 - Tiếng Việt cho UI và thông báo lỗi; commit message theo Conventional Commits.
 - Ghi chú ngắn, chỉ ghi "vì sao" khi code không tự nói được.
+- File trên ổ NTFS có thể báo "đã sửa" chỉ vì khác ký tự xuống dòng (CRLF); không commit những file đó kèm việc khác.
+
+## Giao diện
+- Nút quay lại: các trang menu và trang con (Nhân công, Khác, Vật tư, Khách hàng, Cài đặt) chỉ có nút "Quay lại" ở dưới, `Layout back={false}`; không dùng chữ "Hủy"/"Thoát"/"Đóng" cho việc rời trang.
+- Icon: chép thẳng SVG của lucide vào markup (ghi `<!-- lucide: tên -->`), không cài thư viện. Không dùng emoji làm icon.
+- Màu: dùng màu nguyên khối như các nút (`bg-xl-*`), không dùng viền màu trên đầu thẻ; tránh hồng chói.
+- Lọc theo ngày: chọn ngày là tải lại luôn (form `change` → `requestSubmit()`), không thêm nút "Xem".
+- Điện thoại (< 768px): không để trang tràn ngang. Bảng nhiều cột thì ẩn cột phụ bằng `max-sm:hidden` và gộp thông tin vào cột chính; ô bảng không xuống dòng (`.tbl td` trong `global.css`). `resizeCols` tắt trên màn hẹp. Kiểm bằng khung 375px, đo `scrollWidth` của trang.
+
+## Phiếu giao hàng (`web/src/pages/hoa-don/[id]/in.astro`)
+- In/lưu PDF luôn vừa 1 trang A4: trước khi in, script đo phiếu rồi thu nhỏ qua biến `--pz`. Thêm nội dung thì kiểm lại phần đo này.
+- PDF gửi khách là bản màu, có thể được in lại trắng đen: chữ phải đủ đậm khi chuyển xám, nền màu nhạt (`bg-brand-peach`).
+- Ô nổi bật là số khách phải trả: "TỔNG" khi có nợ cũ, ngược lại là "CÒN LẠI". QR VietQR và dòng "Bằng chữ" (`vndWords` trong `lib/format.ts`) dùng cùng số đó.
+- Logo giữ đúng tỉ lệ (`h-auto w-full object-contain`); khi đổi bố cục phải xem lại logo có bị méo không.
