@@ -87,10 +87,13 @@ const rowsData: (string | number)[][] = [
     <span class="hidden w-[7.5rem] shrink-0 md:block"></span>
   </div>
 
-  <form method="get" id="ky" class="card mx-auto mb-4 flex flex-wrap items-end justify-center gap-2">
-    <div><span class="block text-base font-bold">Từ ngày</span><DateInput name="from" value={from} /></div>
-    <div><span class="block text-base font-bold">Đến ngày</span><DateInput name="to" value={to} /></div>
-    <div class="flex w-full flex-wrap justify-center gap-2">
+  <form method="get" id="ky" class="card mx-auto mb-4 flex flex-wrap items-center justify-center gap-2">
+    <div class="flex items-center gap-2">
+      <DateInput name="from" value={from} />
+      <span class="font-bold">–</span>
+      <DateInput name="to" value={to} />
+    </div>
+    <div class="flex flex-wrap items-center justify-center gap-2">
       {presets.map((r) => (
         <a href={`?from=${r.from}&to=${r.to}`} class:list={['btn min-h-10 px-3 text-base', from === r.from && to === r.to ? 'btn-cyan' : 'btn-yellow']}>{r.label}</a>
       ))}
