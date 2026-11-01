@@ -22,11 +22,12 @@ const oldDebt = o.customerId ? customerTotalDebt(allOrders, ledger, o.customerId
 const bank = {
   name: cfg.bank_name || 'Vietcombank',
   account: cfg.bank_account || '0561000622321',
-  holder: cfg.bank_holder || 'Hoa Hồng Phúc',
+  // Tên chủ tài khoản ghi như ngân hàng: in hoa, không dấu.
+  holder: (cfg.bank_holder || 'Hoa Hồng Phúc').normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toUpperCase(),
 };
 // Mã ngân hàng mặc định VCB khớp tài khoản mặc định ở trên, nên QR luôn có số tiền còn nợ (không rơi về ảnh tĩnh).
-// compact2 = khung VietQR + logo ngân hàng, rõ hơn bản compact trơn.
-const qr = `https://img.vietqr.io/image/${encodeURIComponent(cfg.bank_code || 'VCB')}-${encodeURIComponent(bank.account)}-compact2.png?amount=${Math.max(t.due, 0)}&addInfo=${encodeURIComponent(`Don ${id}`)}&accountName=${encodeURIComponent(bank.holder)}`;
+// compact = logo VietQR + mã QR + dải napas ở đáy; dải đáy bị cắt bằng khung overflow-hidden bên dưới.
+const qr = `https://img.vietqr.io/image/${encodeURIComponent(cfg.bank_code || 'VCB')}-${encodeURIComponent(bank.account)}-compact.png?amount=${Math.max(t.due, 0)}&addInfo=${encodeURIComponent(`Don ${id}`)}&accountName=${encodeURIComponent(bank.holder)}`;
 const foot = {
   phone: cfg.farm_phone || '0975805211',
   address: cfg.farm_address || 'Ka Đô - Lâm Đồng',
@@ -63,7 +64,12 @@ const ship = o.deliveryMethod === 'ship';
           <img src="/brand/logo.png" alt="Hồng Phúc Farm" class="h-[150px] w-auto shrink-0" />
           <div class="flex-1 text-center">
             <h1 class="text-[36px] leading-none font-extrabold tracking-wide text-brand-brown uppercase">Phiếu giao hàng</h1>
-            <img src="/brand/divider.png" alt="" class="mx-auto my-2 w-[300px] max-w-full" />
+            <div class="mx-auto my-2 flex w-[300px] max-w-full items-center gap-2 text-brand-brown">
+              <span class="h-0.5 flex-1 rounded-full bg-gradient-to-r from-transparent to-current"></span>
+              <!-- lucide: flower -->
+              <svg class="size-6 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 16.5A4.5 4.5 0 1 1 7.5 12 4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 1 1 4.5 4.5 4.5 4.5 0 1 1-4.5 4.5"/><path d="M12 7.5V9"/><path d="M7.5 12H9"/><path d="M16.5 12H15"/><path d="M12 16.5V15"/><path d="m8 8 1.88 1.88"/><path d="M14.12 9.88 16 8"/><path d="m8 16 1.88-1.88"/><path d="M14.12 14.12 16 16"/></svg>
+              <span class="h-0.5 flex-1 rounded-full bg-gradient-to-l from-transparent to-current"></span>
+            </div>
             <p class="text-[20px] font-semibold italic text-brand-brown">{cfg.farm_name || 'Hồng Phúc Farm – Vườn Ươm Cúc Makoto'}</p>
             <p class="mt-2 text-right text-[22px] font-bold italic text-[#666]">Ngày giao: {dmy(o.deliveryDate)}</p>
           </div>
@@ -73,15 +79,15 @@ const ship = o.deliveryMethod === 'ship';
         <section class="mt-4 grid gap-x-8 gap-y-1 text-[18px] grid-cols-2">
           <div>
             <p>Khách hàng: <b class="text-[26px]">{o.shipName || 'Khách lẻ'}</b></p>
-            <p>Số điện thoại: {o.shipPhone || '…………………'}</p>
-            <p>Địa chỉ giao: {o.shipAddress || '………………………………………'}</p>
+            <p>Số điện thoại: <b>{o.shipPhone || '…………………'}</b></p>
+            <p>Địa chỉ giao: <b>{o.shipAddress || '………………………………………'}</b></p>
           </div>
           <div>
             <div class="flex gap-3">
               <p class="shrink-0">Phương thức giao :</p>
               <div>
-                <p>{ship ? '[x]' : '[ ]'} Giao tận nơi</p>
-                <p>{ship ? '[ ]' : '[x]'} Khách đến lấy</p>
+                <p class={ship ? 'font-bold' : ''}>{ship ? '[x]' : '[ ]'} Giao tận nơi</p>
+                <p class={ship ? '' : 'font-bold'}>{ship ? '[ ]' : '[x]'} Khách đến lấy</p>
               </div>
             </div>
             <p class="flex gap-1"><span class="shrink-0">Ghi chú :</span>{o.note ? <span>{o.note}</span> : <span class="mb-1.5 flex-1 border-b border-dotted border-black"></span>}</p>
@@ -96,7 +102,7 @@ const ship = o.deliveryMethod === 'ship';
                 <th class="border-b border-r border-black px-2 py-1">STT</th>
                 <th class="border-b border-r border-black px-2 py-1">Loại giống</th>
                 <th class="border-b border-r border-black px-2 py-1">Số lượng</th>
-                <th class="border-b border-r border-black px-2 py-1">ĐVT (Thiên)</th>
+                <th class="border-b border-r border-black px-2 py-1">Đơn vị</th>
                 <th class="border-b border-r border-black px-2 py-1">Đơn giá</th>
                 <th class="border-b border-black px-2 py-1">Thành tiền</th>
               </tr>
@@ -114,8 +120,8 @@ const ship = o.deliveryMethod === 'ship';
               ))}
             </tbody>
           </table>
-          <div class="flex justify-end border-t-2 border-black">
-            <table class="text-[18px]">
+          <div class="flex justify-end border-t-2 border-black p-1.5">
+            <table class="border-separate border-spacing-0 text-[18px]">
               <tbody>
                 <tr>
                   <td class="px-3 py-1 text-right font-bold">TỔNG TIỀN HÀNG</td>
@@ -131,9 +137,9 @@ const ship = o.deliveryMethod === 'ship';
                   <td class="px-3 py-1 text-right font-bold">TIỀN CỌC / ĐÃ THANH TOÁN</td>
                   <td class="px-3 py-1 text-right tabular-nums">{t.paid > 0 ? vnd(t.paid) : ''}</td>
                 </tr>
-                <tr class="bg-brand-peach">
-                  <td class="px-3 py-1 text-right font-bold">CÒN LẠI</td>
-                  <td class="px-3 py-1 text-right text-[24px] font-bold tabular-nums">{vnd(t.due)}</td>
+                <tr>
+                  <td class="rounded-l-[10px] border-y-2 border-l-2 border-brand-brown bg-brand-peach px-3 py-1.5 text-right text-[20px] font-extrabold">CÒN LẠI</td>
+                  <td class={`rounded-r-[10px] border-y-2 border-r-2 border-brand-brown bg-brand-peach px-3 py-1.5 text-right text-[28px] font-extrabold tabular-nums ${t.due > 0 ? 'text-red' : ''}`}>{vnd(t.due)}</td>
                 </tr>
                 {oldDebt !== 0 && (
                   <>
@@ -141,9 +147,9 @@ const ship = o.deliveryMethod === 'ship';
                       <td class="px-3 py-1 text-right font-bold">CÔNG NỢ CŨ</td>
                       <td class="px-3 py-1 text-right tabular-nums">{vnd(oldDebt)}</td>
                     </tr>
-                    <tr class="border-t border-black">
-                      <td class="px-3 py-1 text-right font-bold">TỔNG CÒN NỢ</td>
-                      <td class="px-3 py-1 text-right text-[24px] font-bold tabular-nums">{vnd(oldDebt + (o.status === 'delivered' ? t.due : 0))}</td>
+                    <tr>
+                      <td class="border-t border-black px-3 py-1 text-right font-bold">TỔNG CÒN NỢ</td>
+                      <td class="border-t border-black px-3 py-1 text-right text-[24px] font-bold tabular-nums">{vnd(oldDebt + (o.status === 'delivered' ? t.due : 0))}</td>
                     </tr>
                   </>
                 )}
@@ -173,19 +179,24 @@ const ship = o.deliveryMethod === 'ship';
           <img src="/brand/bank.png" alt="" class="h-[70px] w-auto shrink-0" />
           <div class="flex-1">
             <p class="text-[18px] font-bold">THÔNG TIN TÀI KHOẢN NHẬN TIỀN</p>
-            <p class="text-[17px]">Ngân hàng : {bank.name}</p>
+            <p class="text-[17px]">Ngân hàng : {bank.name} - {cfg.bank_code || 'VCB'}</p>
             <p class="text-[17px] font-bold">Số tài khoản : {bank.account}</p>
-            <p class="text-[17px]">Chủ tài khoản : {bank.holder}</p>
+            <p class="text-[17px]">Chủ tài khoản : <b class="font-extrabold">{bank.holder}</b></p>
           </div>
           <div class="shrink-0 text-center">
-            <img src={qr || '/brand/qr.jpeg'} alt="QR chuyển khoản" class="h-[170px] w-auto"
-                 onerror="this.onerror=null;this.src='/brand/qr.jpeg'" />
+            <div class="h-[145px] overflow-hidden">
+              <img src={qr || '/brand/qr.jpeg'} alt="QR chuyển khoản" class="h-[173px] w-auto"
+                   onerror="this.onerror=null;this.src='/brand/qr.jpeg'" />
+            </div>
           </div>
         </section>
 
         <!-- 6. Chân phiếu -->
         <footer class="mt-4 text-center">
-          <p class="text-[17px] font-bold text-[#4a2e1a]">📞 {foot.phone}   |   📍 {foot.address}   |   👤 {foot.name}</p>
+          <!-- Icon lucide (phone, map-pin, user) chép thẳng SVG, khỏi cài thư viện cho 3 icon. -->
+          <p class="flex items-center justify-center gap-1.5 whitespace-nowrap text-[15px] font-bold text-[#4a2e1a]">
+            <svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"/></svg>{foot.phone}<span class="px-1.5">|</span><svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>{foot.address}<span class="px-1.5">|</span><svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>{foot.name}
+          </p>
           <p class="mt-1 text-[22px] font-bold italic text-brand-brown">{foot.thanks}</p>
         </footer>
       </div>
