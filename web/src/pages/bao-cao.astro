@@ -22,6 +22,9 @@ const presets = [
   { label: 'Năm trước', from: `${yy - 1}-01-01`, to: `${yy - 1}-12-31` },
   { label: 'Năm nay', from: `${yy}-01-01`, to: d0 },
 ];
+// Quý của năm nay; đang xem quý nào thì tô nút Quý.
+const quarters = [1, 2, 3, 4].map((q) => ({ label: `Quý ${q}`, from: `${ym(yy, q * 3 - 2)}-01`, to: `${ym(yy, q * 3)}-${lastDay(yy, q * 3)}` }));
+const curQ = quarters.find((q) => q.from === from && q.to === to);
 const d = db();
 const [orders, expenses, ledger, moves, customers] = await Promise.all([
   loadOrders(d), loadExpenses(d), d.select().from(s.familyLedger), d.select().from(s.stockMoves), d.select().from(s.customers),
@@ -92,6 +95,15 @@ const rowsData: (string | number)[][] = [
       {presets.map((r) => (
         <a href={`?from=${r.from}&to=${r.to}`} class:list={['btn min-h-10 px-3 text-base', from === r.from && to === r.to ? 'btn-cyan' : 'btn-yellow']}>{r.label}</a>
       ))}
+      <details class="relative">
+        <summary class:list={['btn min-h-10 list-none px-3 text-base [&::-webkit-details-marker]:hidden', curQ ? 'btn-cyan' : 'btn-yellow']}>{curQ ? curQ.label : 'Quý'} ▾</summary>
+        <div class="absolute left-0 top-full z-20 mt-1 grid min-w-full gap-1 rounded-lg border border-xl-line bg-white p-1 shadow-lg">
+          {quarters.map((q) => (
+            <a href={`?from=${q.from}&to=${q.to}`} class:list={['btn min-h-10 whitespace-nowrap px-3 text-base', q === curQ ? 'btn-cyan' : 'bg-white']}>{q.label}/{yy}</a>
+          ))}
+        </div>
+      </details>
+      {p.size > 0 && <a href="/bao-cao" class="btn btn-pink min-h-10 px-3 text-base">Xóa lọc</a>}
     </div>
   </form>
 
