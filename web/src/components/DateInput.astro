@@ -12,7 +12,13 @@ const p2 = (n: number) => String(n).padStart(2, '0');
   <input type="hidden" name={name} id={id} value={iso} />
   <button type="button" class="input flex items-center justify-between gap-2 whitespace-nowrap text-left" data-open>
     <span data-solar>{`${p2(d)}/${p2(m)}/${y}`}</span>
-    {showLunar && <span data-lunar class="shrink-0 whitespace-nowrap rounded border border-xl-line bg-xl-bg px-1.5 text-sm font-semibold text-[#555]">{`${p2(l.day)}/${p2(l.month)}${l.leap ? 'N' : ''} ÂL`}</span>}
+    {showLunar && (
+      <span class="flex shrink-0 items-center gap-1 whitespace-nowrap border-l border-xl-line pl-2 text-sm font-medium text-label2">
+        <!-- lucide: moon -->
+        <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+        <span data-lunar>{`${p2(l.day)}/${p2(l.month)}${l.leap ? 'N' : ''} ÂL`}</span>
+      </span>
+    )}
   </button>
   <div data-pop hidden class="fixed inset-x-0 bottom-0 z-[60] max-h-[90dvh] overflow-auto rounded-t-2xl border border-xl-line bg-white p-3 shadow-2xl md:inset-x-auto md:bottom-auto md:w-[22rem] md:rounded-2xl"></div>
 </div>
