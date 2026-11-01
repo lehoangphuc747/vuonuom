@@ -44,7 +44,7 @@ const ship = o.deliveryMethod === 'ship';
   <style>
     @page { size: A4; margin: 10mm; }
     * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    @media print { html, body { background: #fff !important; } .no-print { display: none !important; } #sheet { zoom: 1 !important; } }
+    @media print { html, body { background: #fff !important; } .no-print { display: none !important; } #sheet { zoom: 1 !important; } article { zoom: var(--pz, 1); } }
   </style>
 </head>
 <body class="bg-xl-bg text-black print:bg-white">
@@ -193,6 +193,17 @@ const ship = o.deliveryMethod === 'ship';
     const sheet = document.getElementById('sheet');
     const fit = () => { sheet.style.zoom = String(Math.min(1, innerWidth / 810)); };
     fit(); addEventListener('resize', fit);
+    // In/PDF luôn 1 trang: đo phiếu ở bề ngang vùng in (A4 trừ lề 10mm), cao quá 277mm thì thu nhỏ cho vừa.
+    const art = document.querySelector('article');
+    addEventListener('beforeprint', () => {
+      const old = art.getAttribute('style') || '';
+      sheet.style.zoom = '1';
+      art.style.cssText = 'width:190mm;max-width:none;padding:0;box-shadow:none';
+      const mm = 96 / 25.4, h = art.offsetHeight;
+      art.setAttribute('style', old);
+      fit();
+      art.style.setProperty('--pz', String(Math.min(1, (277 * mm - 4) / h)));
+    });
   </script>
 </body>
 </html>
