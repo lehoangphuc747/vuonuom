@@ -42,12 +42,12 @@ const ship = o.deliveryMethod === 'ship';
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>{fileName}</title>
   <style>
-    @page { size: A4; margin: 10mm; }
+    @page { size: A4; margin: 5mm; }
     * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     @media print { html, body { background: #fff !important; } .no-print { display: none !important; } #sheet { zoom: 1 !important; } article { zoom: var(--pz, 1); } }
   </style>
 </head>
-<body class="bg-xl-bg text-black print:bg-white">
+<body class="bg-white text-black">
   <div class="no-print mx-auto flex max-w-[210mm] flex-wrap items-center gap-2 p-3">
     <button class="btn btn-cyan" onclick="window.print()">🖨 In / Lưu PDF</button>
     <a class="btn btn-yellow" href="/tim-kiem">Quay lại</a>
@@ -84,7 +84,7 @@ const ship = o.deliveryMethod === 'ship';
                 <p>{ship ? '[ ]' : '[x]'} Khách đến lấy</p>
               </div>
             </div>
-            <p>Ghi chú : {o.note || '………………………………………'}</p>
+            <p class="flex gap-1"><span class="shrink-0">Ghi chú :</span>{o.note ? <span>{o.note}</span> : <span class="mb-1.5 flex-1 border-b border-dotted border-black"></span>}</p>
           </div>
         </section>
 
@@ -178,7 +178,6 @@ const ship = o.deliveryMethod === 'ship';
             <p class="text-[17px]">Chủ tài khoản : {bank.holder}</p>
           </div>
           <div class="shrink-0 text-center">
-            <p class="text-[15px] italic">Quét QR để chuyển khoản</p>
             <img src={qr || '/brand/qr.jpeg'} alt="QR chuyển khoản" class="h-[170px] w-auto"
                  onerror="this.onerror=null;this.src='/brand/qr.jpeg'" />
           </div>
@@ -197,16 +196,16 @@ const ship = o.deliveryMethod === 'ship';
     const sheet = document.getElementById('sheet');
     const fit = () => { sheet.style.zoom = String(Math.min(1, innerWidth / 810)); };
     fit(); addEventListener('resize', fit);
-    // In/PDF luôn 1 trang: đo phiếu ở bề ngang vùng in (A4 trừ lề 10mm), cao quá 277mm thì thu nhỏ cho vừa.
+    // In/PDF luôn 1 trang: đo phiếu ở bề ngang vùng in (A4 trừ lề 5mm), cao quá 287mm thì thu nhỏ cho vừa.
     const art = document.querySelector('article');
     addEventListener('beforeprint', () => {
       const old = art.getAttribute('style') || '';
       sheet.style.zoom = '1';
-      art.style.cssText = 'width:190mm;max-width:none;padding:3mm;box-shadow:none';
+      art.style.cssText = 'width:200mm;max-width:none;padding:3mm;box-shadow:none';
       const mm = 96 / 25.4, h = art.offsetHeight;
       art.setAttribute('style', old);
       fit();
-      art.style.setProperty('--pz', String(Math.min(1, (277 * mm - 4) / h)));
+      art.style.setProperty('--pz', String(Math.min(1, (287 * mm - 4) / h)));
     });
   </script>
 </body>
