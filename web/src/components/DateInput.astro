@@ -100,7 +100,8 @@ const p2 = (n: number) => String(n).padStart(2, '0');
       else if ('today' in t.dataset) { setValue(todayIso()); close(); }
       else if ('close' in t.dataset) close();
     });
-    document.addEventListener('click', (e) => { if (!root.contains(e.target as Node)) close(); });
+    // composedPath giữ đường đi lúc bấm; nút ‹ › đã bị render() gỡ khỏi DOM nên root.contains sẽ sai.
+    document.addEventListener('click', (e) => { if (!e.composedPath().includes(root)) close(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
     addEventListener('resize', place);
     // Cuộn nội dung phía sau thì đóng lịch để khỏi lơ lửng sai chỗ.
