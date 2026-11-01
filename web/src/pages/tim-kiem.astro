@@ -58,11 +58,12 @@ for (const f of flat) {
     : [f.first ? dmy(f.o.deliveryDate) : '', f.first ? f.o.shipName || 'Khách lẻ' : '', f.first ? f.o.shipPhone : '', f.first ? f.o.shipAddress : '', f.it ? vname.get(f.it.varietyId) ?? '' : '', f.it?.qty ?? '', f.it?.unit ?? '', f.it ? vnd(f.it.price) : '', f.it ? vnd(Math.round(f.it.qty * f.it.price)) : '', f.first ? vnd(f.t.payable) : '', f.first ? vnd(f.t.paid) : '', f.first ? vnd(f.t.due) : '', f.first ? f.o.note : '']);
 }
 ---
-<Layout title="Tra cứu" fit>
+<Layout title="Tra cứu" fit back={false}>
   <div class="flex flex-col gap-2 desk:h-full desk:min-h-0">
     {ok && <div class="ok shrink-0">Đã lưu.</div>}
 
     <div class="flex shrink-0 gap-2">
+      <a href="/" data-astro-prefetch="tap" class="btn btn-yellow min-h-14 shrink-0 px-3 text-base print:hidden">← Quay lại</a>
       <a href={`/tim-kiem?loai=don-hang&from=${from}&to=${to}${q ? `&q=${encodeURIComponent(q)}` : ''}`}
          class:list={['btn min-h-14 flex-1 text-xl btn-green', !isPre && 'border-2 border-black']}>Đơn hàng</a>
       <a href={`/tim-kiem?loai=dat-truoc&from=${from}&to=${to}${q ? `&q=${encodeURIComponent(q)}` : ''}`}
