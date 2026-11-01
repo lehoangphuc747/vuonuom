@@ -37,7 +37,7 @@ const debtors = customers
   .map((c) => ({ name: c.name, debt: customerTotalDebt(orders, ledger, c.id) }))
   .filter((x) => x.debt > 0)
   .sort((a, b) => b.debt - a.debt)
-  .slice(0, 5);
+  .slice(0, 10);
 
 // Thẻ chỉ số lớn (nhìn là hiểu); màu theo slot categorical: xanh = thu, cam = chi.
 const kpis = [
@@ -92,13 +92,12 @@ const rowsData: (string | number)[][] = [
       {presets.map((r) => (
         <a href={`?from=${r.from}&to=${r.to}`} class:list={['btn min-h-10 px-3 text-base', from === r.from && to === r.to ? 'btn-cyan' : 'btn-yellow']}>{r.label}</a>
       ))}
-      <span class="self-center text-sm text-label2">Kỳ {dmy(from)} – {dmy(to)}</span>
     </div>
   </form>
 
   <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
     {kpis.map((k) => (
-      <div class={`rounded-xl border border-black/10 p-3 shadow-sm ${k.bg}`}>
+      <div class={`rounded-xl border border-black/10 p-3 text-center shadow-sm ${k.bg}`}>
         <div class="text-sm font-bold text-label">{k.label}</div>
         <div class="mt-1 text-xl font-bold tabular-nums sm:text-2xl">{vnd(k.value)} <span class="text-sm font-normal text-label">VNĐ</span></div>
       </div>
@@ -137,7 +136,7 @@ const rowsData: (string | number)[][] = [
     <div class="card">
       <h2 class="mb-2 text-lg font-bold">Khách còn nợ nhiều nhất</h2>
       {debtors.length > 0
-        ? <div class="relative h-[260px]"><canvas id="debt"></canvas></div>
+        ? <div class="relative" style={`height: ${Math.max(200, debtors.length * 40 + 40)}px`}><canvas id="debt"></canvas></div>
         : <p class="py-8 text-center text-label2">Không có khách còn nợ.</p>}
     </div>
   </div>
