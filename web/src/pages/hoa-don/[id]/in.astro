@@ -62,7 +62,7 @@ const ship = o.deliveryMethod === 'ship';
 
   <div id="sheet">
     <article class="mx-auto w-[210mm] max-w-full bg-white p-[24px] text-[18px] shadow print:w-auto print:max-w-none print:p-[3mm] print:shadow-none print:bg-transparent">
-      <div class="rounded-[18px] border-2 border-brand-olive bg-white p-[24px]">
+      <div class="rounded-[18px] border-2 border-[#5c7a2a] bg-white p-[24px]">
 
         <!-- 1. Đầu phiếu -->
         <header class="flex items-center gap-6">
@@ -76,7 +76,7 @@ const ship = o.deliveryMethod === 'ship';
               <span class="h-0.5 flex-1 rounded-full bg-gradient-to-l from-transparent to-current"></span>
             </div>
             <p class="text-[20px] font-semibold italic text-brand-brown">{cfg.farm_name || 'Hồng Phúc Farm – Vườn Ươm Cúc Makoto'}</p>
-            <p class="mt-2 text-right text-[22px] font-bold italic text-[#666]">Ngày giao: {dmy(o.deliveryDate)}</p>
+            <p class="mt-2 text-right text-[22px] font-bold italic text-[#444]">Ngày giao: {dmy(o.deliveryDate)}</p>
           </div>
         </header>
 
@@ -145,7 +145,7 @@ const ship = o.deliveryMethod === 'ship';
                 </tr>
                 <tr>
                   <td class={oldDebt !== 0 ? 'px-3 py-1 text-right font-bold' : hiL}>CÒN LẠI</td>
-                  <td class={oldDebt !== 0 ? 'px-3 py-1 text-right text-[24px] font-bold tabular-nums' : `${hiR} ${t.due > 0 ? 'text-red' : ''}`}>{vnd(t.due)}</td>
+                  <td class={oldDebt !== 0 ? 'px-3 py-1 text-right text-[24px] font-bold tabular-nums' : `${hiR} ${t.due > 0 ? 'text-[#8f1d16]' : ''}`}>{vnd(t.due)}</td>
                 </tr>
                 {oldDebt !== 0 && (
                   <>
@@ -155,7 +155,7 @@ const ship = o.deliveryMethod === 'ship';
                     </tr>
                     <tr>
                       <td class={hiL}>TỔNG CÒN NỢ</td>
-                      <td class={`${hiR} ${owed > 0 ? 'text-red' : ''}`}>{vnd(owed)}</td>
+                      <td class={`${hiR} ${owed > 0 ? 'text-[#8f1d16]' : ''}`}>{vnd(owed)}</td>
                     </tr>
                   </>
                 )}
