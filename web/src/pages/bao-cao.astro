@@ -11,6 +11,17 @@ const d0 = today();
 const p = Astro.url.searchParams;
 const from = p.get('from') || `${d0.slice(0, 4)}-01-01`;
 const to = p.get('to') || d0;
+// Chọn nhanh kỳ báo cáo: tháng này, tháng trước, năm nay, năm trước.
+const [yy, mm] = d0.split('-').map(Number);
+const ym = (y: number, m: number) => `${y}-${String(m).padStart(2, '0')}`;
+const lastDay = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+const [py, pm] = mm === 1 ? [yy - 1, 12] : [yy, mm - 1];
+const presets = [
+  { label: 'Tháng trước', from: `${ym(py, pm)}-01`, to: `${ym(py, pm)}-${lastDay(py, pm)}` },
+  { label: 'Tháng này', from: `${ym(yy, mm)}-01`, to: d0 },
+  { label: 'Năm trước', from: `${yy - 1}-01-01`, to: `${yy - 1}-12-31` },
+  { label: 'Năm nay', from: `${yy}-01-01`, to: d0 },
+];
 const d = db();
 const [orders, expenses, ledger, moves, customers] = await Promise.all([
   loadOrders(d), loadExpenses(d), d.select().from(s.familyLedger), d.select().from(s.stockMoves), d.select().from(s.customers),
@@ -30,10 +41,10 @@ const debtors = customers
 
 // Thẻ chỉ số lớn (nhìn là hiểu); màu theo slot categorical: xanh = thu, cam = chi.
 const kpis = [
-  { label: 'Tiền thu về', value: r.cashIn, color: '#2a78d6' },
-  { label: 'Tổng chi phí', value: r.expenseTotal, color: '#eb6834' },
-  { label: 'Lợi nhuận', value: r.profit, color: '#1baf7a' },
-  { label: 'Khách còn nợ', value: debt, color: '#e87ba4' },
+  { label: 'Tiền thu về', value: r.cashIn, bg: 'bg-[#c6efa0]' },
+  { label: 'Tổng chi phí', value: r.expenseTotal, bg: 'bg-[#ffd3b0]' },
+  { label: 'Lợi nhuận', value: r.profit, bg: 'bg-[#a8eadf]' },
+  { label: 'Khách còn nợ', value: debt, bg: 'bg-[#fbe0e4]' },
 ];
 // Bảng chi tiết và file Excel giữ đủ 8 chỉ số như trước.
 const metrics: [string, number][] = [
@@ -66,21 +77,30 @@ const rowsData: (string | number)[][] = [
   ...detail.map((e) => [dmy(e.date), CAT[e.category], e.item, e.total]),
 ];
 ---
-<Layout title="Thống kê báo cáo" back="/khac">
-  <h1 class="mb-3 text-center text-[40px] leading-tight font-bold">THỐNG KÊ BÁO CÁO</h1>
+<Layout title="Thống kê báo cáo" back={false}>
+  <div class="mb-3 flex items-center gap-3">
+    <a href="/khac" data-astro-prefetch="tap" class="btn btn-yellow min-h-10 shrink-0 px-3 text-base">← Quay lại</a>
+    <h1 class="flex-1 text-center text-[28px] leading-tight font-bold md:text-[40px]">THỐNG KÊ BÁO CÁO</h1>
+    <span class="hidden w-[7.5rem] shrink-0 md:block"></span>
+  </div>
 
-  <form method="get" class="card mx-auto mb-3 flex flex-wrap items-end justify-center gap-2">
+  <form method="get" class="card mx-auto mb-4 flex flex-wrap items-end justify-center gap-2">
     <div><span class="block text-base font-bold">Từ ngày</span><DateInput name="from" value={from} /></div>
     <div><span class="block text-base font-bold">Đến ngày</span><DateInput name="to" value={to} /></div>
     <button class="btn btn-blue">Xem</button>
+    <div class="flex w-full flex-wrap justify-center gap-2">
+      {presets.map((r) => (
+        <a href={`?from=${r.from}&to=${r.to}`} class:list={['btn min-h-10 px-3 text-base', from === r.from && to === r.to ? 'btn-cyan' : 'btn-yellow']}>{r.label}</a>
+      ))}
+      <span class="self-center text-sm text-label2">Kỳ {dmy(from)} – {dmy(to)}</span>
+    </div>
   </form>
-  <p class="mb-4 text-center text-sm text-label2">Kỳ {dmy(from)} – {dmy(to)}</p>
 
   <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
     {kpis.map((k) => (
-      <div class="card border-t-4" style={`border-top-color: ${k.color}`}>
-        <div class="text-sm font-bold text-label2">{k.label}</div>
-        <div class="mt-1 text-xl font-bold tabular-nums sm:text-2xl">{vnd(k.value)} <span class="text-sm font-normal text-label2">VNĐ</span></div>
+      <div class={`rounded-xl border border-black/10 p-3 shadow-sm ${k.bg}`}>
+        <div class="text-sm font-bold text-label">{k.label}</div>
+        <div class="mt-1 text-xl font-bold tabular-nums sm:text-2xl">{vnd(k.value)} <span class="text-sm font-normal text-label">VNĐ</span></div>
       </div>
     ))}
   </div>
@@ -97,12 +117,6 @@ const rowsData: (string | number)[][] = [
   </div>
 
   <div class="mt-4 grid gap-4 lg:grid-cols-3">
-    <div class="card">
-      <h2 class="mb-2 text-lg font-bold">Khách còn nợ nhiều nhất</h2>
-      {debtors.length > 0
-        ? <div class="relative h-[260px]"><canvas id="debt"></canvas></div>
-        : <p class="py-8 text-center text-label2">Không có khách còn nợ.</p>}
-    </div>
     <div class="card lg:col-span-2">
       <h2 class="mb-2 text-lg font-bold">Chỉ số chi tiết</h2>
       <div class="divide-y divide-xl-line">
@@ -118,8 +132,13 @@ const rowsData: (string | number)[][] = [
       </div>
       <div class="mt-4 flex justify-between gap-2">
         <button type="button" id="export" class="btn btn-green px-6">Xuất file Excel</button>
-        <a href="/khac" class="btn btn-pink px-6">Đóng</a>
       </div>
+    </div>
+    <div class="card">
+      <h2 class="mb-2 text-lg font-bold">Khách còn nợ nhiều nhất</h2>
+      {debtors.length > 0
+        ? <div class="relative h-[260px]"><canvas id="debt"></canvas></div>
+        : <p class="py-8 text-center text-label2">Không có khách còn nợ.</p>}
     </div>
   </div>
 
@@ -143,8 +162,8 @@ const rowsData: (string | number)[][] = [
       data: {
         labels: c.months,
         datasets: [
-          { label: 'Tiền thu', data: c.cashIn, backgroundColor: '#2a78d6', borderRadius: 4, maxBarThickness: 36 },
-          { label: 'Chi phí', data: c.expense, backgroundColor: '#eb6834', borderRadius: 4, maxBarThickness: 36 },
+          { label: 'Tiền thu', data: c.cashIn, backgroundColor: '#5cbf2a', borderRadius: 4, maxBarThickness: 36 },
+          { label: 'Chi phí', data: c.expense, backgroundColor: '#ff8a3d', borderRadius: 4, maxBarThickness: 36 },
         ],
       },
       options: {
@@ -156,14 +175,14 @@ const rowsData: (string | number)[][] = [
 
     new Chart(document.getElementById('pie'), {
       type: 'doughnut',
-      data: { labels: c.pieLabels, datasets: [{ data: c.pieValues, backgroundColor: ['#2a78d6', '#eb6834', '#1baf7a'], borderWidth: 2, borderColor: '#ffffff' }] },
+      data: { labels: c.pieLabels, datasets: [{ data: c.pieValues, backgroundColor: ['#ff8a3d', '#ffc233', '#20c4b0'], borderWidth: 2, borderColor: '#ffffff' }] },
       options: { cutout: '60%', plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: { label: (x) => `${x.label}: ${money(x.raw)}` } } } },
     });
 
     if (document.getElementById('debt')) {
       new Chart(document.getElementById('debt'), {
         type: 'bar',
-        data: { labels: c.debtNames, datasets: [{ label: 'Còn nợ', data: c.debtValues, backgroundColor: '#2a78d6', borderRadius: 4, maxBarThickness: 28 }] },
+        data: { labels: c.debtNames, datasets: [{ label: 'Còn nợ', data: c.debtValues, backgroundColor: '#e8a3b0', borderRadius: 4, maxBarThickness: 28 }] },
         options: {
           indexAxis: 'y',
           plugins: { legend: { display: false }, tooltip: tip(money) },
