@@ -87,10 +87,9 @@ const rowsData: (string | number)[][] = [
     <span class="hidden w-[7.5rem] shrink-0 md:block"></span>
   </div>
 
-  <form method="get" class="card mx-auto mb-4 flex flex-wrap items-end justify-center gap-2">
+  <form method="get" id="ky" class="card mx-auto mb-4 flex flex-wrap items-end justify-center gap-2">
     <div><span class="block text-base font-bold">Từ ngày</span><DateInput name="from" value={from} /></div>
     <div><span class="block text-base font-bold">Đến ngày</span><DateInput name="to" value={to} /></div>
-    <button class="btn btn-blue">Xem</button>
     <div class="flex w-full flex-wrap justify-center gap-2">
       {presets.map((r) => (
         <a href={`?from=${r.from}&to=${r.to}`} class:list={['btn min-h-10 px-3 text-base', from === r.from && to === r.to ? 'btn-cyan' : 'btn-yellow']}>{r.label}</a>
@@ -129,7 +128,7 @@ const rowsData: (string | number)[][] = [
 
   <div class="mt-4 grid gap-4 lg:grid-cols-3">
     <div class="card lg:col-span-2">
-      <h2 class="mb-2 text-lg font-bold">Chỉ số chi tiết</h2>
+      <h2 class="mb-2 text-lg font-bold">Chi tiết</h2>
       <div class="divide-y divide-xl-line">
         {metrics.map(([label, value]) => (
           <div class="flex items-center justify-between gap-2 py-2">
@@ -158,6 +157,8 @@ const rowsData: (string | number)[][] = [
   <script is:inline src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
   <script is:inline defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script is:inline>
+    // Chọn ngày xong là xem luôn, không cần nút Xem.
+    document.getElementById('ky').addEventListener('change', (e) => e.currentTarget.requestSubmit());
     const c = JSON.parse(document.getElementById('chart-data').textContent);
     const money = (v) => new Intl.NumberFormat('vi-VN').format(v) + ' đ';
     const short = (v) => new Intl.NumberFormat('vi-VN', { notation: 'compact' }).format(v);
