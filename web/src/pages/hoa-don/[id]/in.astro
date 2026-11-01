@@ -55,8 +55,8 @@ const ship = o.deliveryMethod === 'ship';
   </div>
 
   <div id="sheet">
-    <article class="mx-auto w-[210mm] max-w-full bg-white p-[24px] text-[18px] shadow print:w-auto print:max-w-none print:p-0 print:shadow-none">
-      <div class="rounded-[18px] border-2 border-brand-olive p-[24px]">
+    <article class="mx-auto w-[210mm] max-w-full bg-white p-[24px] text-[18px] shadow print:w-auto print:max-w-none print:p-[3mm] print:shadow-none print:bg-transparent">
+      <div class="rounded-[18px] border-2 border-brand-olive bg-white p-[24px]">
 
         <!-- 1. Đầu phiếu -->
         <header class="flex items-center gap-6">
@@ -77,9 +77,13 @@ const ship = o.deliveryMethod === 'ship';
             <p>Địa chỉ giao: {o.shipAddress || '………………………………………'}</p>
           </div>
           <div>
-            <p>Phương thức giao :</p>
-            <p class="pl-4">{ship ? '[x]' : '[ ]'} Giao tận nơi</p>
-            <p class="pl-4">{ship ? '[ ]' : '[x]'} Khách đến lấy</p>
+            <div class="flex gap-3">
+              <p class="shrink-0">Phương thức giao :</p>
+              <div>
+                <p>{ship ? '[x]' : '[ ]'} Giao tận nơi</p>
+                <p>{ship ? '[ ]' : '[x]'} Khách đến lấy</p>
+              </div>
+            </div>
             <p>Ghi chú : {o.note || '………………………………………'}</p>
           </div>
         </section>
@@ -198,7 +202,7 @@ const ship = o.deliveryMethod === 'ship';
     addEventListener('beforeprint', () => {
       const old = art.getAttribute('style') || '';
       sheet.style.zoom = '1';
-      art.style.cssText = 'width:190mm;max-width:none;padding:0;box-shadow:none';
+      art.style.cssText = 'width:190mm;max-width:none;padding:3mm;box-shadow:none';
       const mm = 96 / 25.4, h = art.offsetHeight;
       art.setAttribute('style', old);
       fit();
