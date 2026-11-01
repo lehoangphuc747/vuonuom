@@ -43,7 +43,7 @@ if (Astro.request.method === 'POST') {
 }
 const [cfg, vs] = await Promise.all([loadSettings(d), d.select().from(s.varieties).orderBy(asc(s.varieties.name))]);
 ---
-<Layout title="Cài đặt" back="/khac">
+<Layout title="Cài đặt" back={false}>
   {error && <p class="err mb-4">{error}</p>}
   <section class="card mb-6">
     <h2 class="mb-3 font-semibold">Loại giống</h2>

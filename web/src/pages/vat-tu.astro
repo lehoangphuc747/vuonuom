@@ -93,7 +93,7 @@ const rowsData = [
   ...list.map((e, i) => [i + 1, dmy(e.date), e.item, e.price != null ? vnd(e.price) : '', e.unit, e.qty ?? '', vnd(e.total), isPaid(e) ? 'Đã thanh toán' : 'Chưa thanh toán', e.note]),
 ];
 ---
-<Layout title="Vật tư" fit back="/khac">
+<Layout title="Vật tư" fit back={false}>
   <div class="flex flex-col gap-2 desk:h-full desk:min-h-0">
     {error && <div class="err shrink-0">{error}</div>}
 
@@ -169,7 +169,7 @@ const rowsData = [
             <button type="button" id="bulk-cancel" class="btn btn-pink">Hủy</button>
           </span>
       </div>
-      <a href="/khac" class="btn btn-pink px-6">Đóng</a>
+      <a href="/khac" class="btn btn-yellow px-6">Quay lại</a>
     </div>
   </div>
 
