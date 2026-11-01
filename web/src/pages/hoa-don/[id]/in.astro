@@ -65,9 +65,9 @@ const ship = o.deliveryMethod === 'ship';
       <div class="rounded-[18px] border-2 border-[#5c7a2a] bg-white p-[24px]">
 
         <!-- 1. Đầu phiếu -->
-        <header class="flex items-center gap-6">
-          <img src="/brand/logo.png" alt="Hồng Phúc Farm" class="h-[150px] w-auto shrink-0" />
-          <div class="flex-1 text-center">
+        <header class="grid grid-cols-[130px_1fr_130px] items-center gap-3">
+          <img src="/brand/logo.png" alt="Hồng Phúc Farm" class="h-[130px] w-auto" />
+          <div class="text-center">
             <h1 class="text-[36px] leading-none font-extrabold tracking-wide text-brand-brown uppercase">Phiếu giao hàng</h1>
             <div class="mx-auto my-2 flex w-[300px] max-w-full items-center gap-2 text-brand-brown">
               <span class="h-0.5 flex-1 rounded-full bg-gradient-to-r from-transparent to-current"></span>
@@ -75,13 +75,13 @@ const ship = o.deliveryMethod === 'ship';
               <svg class="size-6 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 16.5A4.5 4.5 0 1 1 7.5 12 4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 1 1 4.5 4.5 4.5 4.5 0 1 1-4.5 4.5"/><path d="M12 7.5V9"/><path d="M7.5 12H9"/><path d="M16.5 12H15"/><path d="M12 16.5V15"/><path d="m8 8 1.88 1.88"/><path d="M14.12 9.88 16 8"/><path d="m8 16 1.88-1.88"/><path d="M14.12 14.12 16 16"/></svg>
               <span class="h-0.5 flex-1 rounded-full bg-gradient-to-l from-transparent to-current"></span>
             </div>
-            <p class="text-[20px] font-semibold italic text-brand-brown">{cfg.farm_name || 'Hồng Phúc Farm – Vườn Ươm Cúc Makoto'}</p>
-            <p class="mt-2 text-right text-[22px] font-bold italic text-[#444]">Ngày giao: {dmy(o.deliveryDate)}</p>
+            <p class="whitespace-nowrap text-[20px] font-semibold italic text-brand-brown">{cfg.farm_name || 'Hồng Phúc Farm – Vườn Ươm Cúc Makoto'}</p>
           </div>
         </header>
+        <p class="mt-1 text-right text-[22px] font-bold italic text-[#444]">Ngày giao: {dmy(o.deliveryDate)}</p>
 
         <!-- 2. Thông tin khách -->
-        <section class="mt-4 grid gap-x-8 gap-y-1 text-[18px] grid-cols-2">
+        <section class="mt-3 grid gap-x-8 gap-y-1 text-[18px] grid-cols-2">
           <div>
             <p>Khách hàng: <b class="text-[26px]">{o.shipName || 'Khách lẻ'}</b></p>
             <p>Số điện thoại: <b>{o.shipPhone || '…………………'}</b></p>
@@ -100,7 +100,7 @@ const ship = o.deliveryMethod === 'ship';
         </section>
 
         <!-- 3. Bảng hàng + tổng -->
-        <section class="mt-4 overflow-hidden rounded-[14px] border-2 border-black">
+        <section class="mt-5 overflow-hidden rounded-[14px] border-2 border-black">
           <table class="w-full border-separate border-spacing-0 text-[18px]">
             <thead>
               <tr class="bg-brand-peach text-[15px] font-bold uppercase">
@@ -165,7 +165,7 @@ const ship = o.deliveryMethod === 'ship';
         </section>
 
         <!-- 4. Chữ ký -->
-        <section class="mt-6 grid grid-cols-2 text-center text-[18px]">
+        <section class="mt-5 grid grid-cols-2 text-center text-[18px]">
           <div>
             <p class="font-bold">NGƯỜI GIAO HÀNG</p>
             <p class="text-[15px] italic text-[#666]">(Ký, ghi rõ họ tên)</p>
@@ -181,7 +181,7 @@ const ship = o.deliveryMethod === 'ship';
         </section>
 
         <!-- 5. Tài khoản nhận tiền -->
-        <section class="mt-6 flex items-center gap-4 rounded-[18px] border-2 border-brand-navy p-3">
+        <section class="mt-5 flex items-center gap-4 rounded-[14px] border-2 border-black p-3">
           <img src="/brand/bank.png" alt="" class="h-[70px] w-auto shrink-0" />
           <div class="flex-1">
             <p class="text-[18px] font-bold">THÔNG TIN TÀI KHOẢN NHẬN TIỀN</p>
