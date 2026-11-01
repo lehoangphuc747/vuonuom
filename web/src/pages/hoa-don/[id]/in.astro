@@ -39,7 +39,7 @@ const foot = {
 const rows = o.items;
 // Ô nổi bật cho số khách cần trả (Còn lại, hoặc Tổng còn nợ khi có nợ cũ).
 // Cùng màu hồng với hàng tiêu đề bảng, chữ đen cho rõ.
-const hiL = 'rounded-l-[10px] border-y-2 border-l-2 border-brand-brown bg-brand-peach px-3 py-1.5 text-right text-[20px] font-extrabold text-black';
+const hiL = 'rounded-l-[10px] border-y-2 border-l-2 border-brand-brown bg-brand-peach px-3 py-1.5 text-right text-[26px] font-extrabold text-black';
 const hiR = 'rounded-r-[10px] border-y-2 border-r-2 border-brand-brown bg-brand-peach px-3 py-1.5 text-right text-[28px] font-extrabold tabular-nums text-black';
 const ship = o.deliveryMethod === 'ship';
 // Ô chọn phương thức giao: lucide square / square-x.
@@ -78,7 +78,7 @@ const box = (on: boolean) => `<svg class="mr-2 inline-block size-[1.1em] align-[
               <svg class="size-6 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 16.5A4.5 4.5 0 1 1 7.5 12 4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 1 1 4.5 4.5 4.5 4.5 0 1 1-4.5 4.5"/><path d="M12 7.5V9"/><path d="M7.5 12H9"/><path d="M16.5 12H15"/><path d="M12 16.5V15"/><path d="m8 8 1.88 1.88"/><path d="M14.12 9.88 16 8"/><path d="m8 16 1.88-1.88"/><path d="M14.12 14.12 16 16"/></svg>
               <span class="h-0.5 flex-1 rounded-full bg-gradient-to-l from-transparent to-current"></span>
             </div>
-            <p class="whitespace-nowrap text-[20px] font-semibold italic text-brand-brown">{cfg.farm_name || 'Hồng Phúc Farm – Vườn Ươm Cúc Makoto'}</p>
+            <p class="whitespace-nowrap text-[20px] font-semibold text-brand-brown">{cfg.farm_name || 'Hồng Phúc Farm – Vườn Ươm Cúc Makoto'}</p>
           </div>
         </header>
         <!-- 2. Thông tin khách: lưới nhãn | giá trị | nhãn | giá trị để các hàng hai bên thẳng nhau -->
