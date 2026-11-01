@@ -39,12 +39,12 @@ const ship = o.deliveryMethod === 'ship';
 <!doctype html>
 <html lang="vi">
 <head>
-  <meta charset="utf-8" /><meta name="viewport" content="width=800" />
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>{fileName}</title>
   <style>
     @page { size: A4; margin: 10mm; }
     * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    @media print { html, body { background: #fff !important; } .no-print { display: none !important; } }
+    @media print { html, body { background: #fff !important; } .no-print { display: none !important; } #sheet { zoom: 1 !important; } }
   </style>
 </head>
 <body class="bg-xl-bg text-black print:bg-white">
@@ -54,7 +54,7 @@ const ship = o.deliveryMethod === 'ship';
     <span class="self-center text-sm text-label2">Khổ A4 · Lưu PDF: chọn "Lưu dưới dạng PDF"</span>
   </div>
 
-  <div class="overflow-x-auto">
+  <div id="sheet">
     <article class="mx-auto w-[210mm] max-w-full bg-white p-[24px] text-[18px] shadow print:w-auto print:max-w-none print:p-0 print:shadow-none">
       <div class="rounded-[18px] border-2 border-brand-olive p-[24px]">
 
@@ -188,5 +188,11 @@ const ship = o.deliveryMethod === 'ship';
       </div>
     </article>
   </div>
+  <script is:inline>
+    // Màn hẹp hơn khổ A4 thì thu nhỏ cả phiếu cho vừa, giữ nguyên bố cục như PC; lúc in CSS đặt lại zoom 1.
+    const sheet = document.getElementById('sheet');
+    const fit = () => { sheet.style.zoom = String(Math.min(1, innerWidth / 810)); };
+    fit(); addEventListener('resize', fit);
+  </script>
 </body>
 </html>
