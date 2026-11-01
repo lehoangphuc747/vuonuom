@@ -26,7 +26,7 @@ const v: OrderInput = input ?? {
   discount: 0, deposit: 0, depositMethod: 'cash', opening: 0, items: [],
 };
 const matched = !v.newCustomer && v.customerId ? customers.find((c) => c.id === v.customerId) ?? null : null;
-const hint = v.newCustomer ? 'Khách mới — sẽ được lưu vào danh sách' : matched ? 'Khách cũ' : 'Khách lẻ';
+const hint = v.newCustomer ? 'Khách mới — sẽ được lưu vào danh sách' : '';
 const hintCls = v.newCustomer ? 'text-green' : matched ? 'text-black' : 'text-label2';
 const debtNow = matched ? matched.debt : 0;
 const json = (x: unknown) => JSON.stringify(x).replace(/</g, '\\u003c');
@@ -73,42 +73,42 @@ const walkIn = v.customerId === null && !v.newCustomer;
     <input class="input h-12" id="e-qty" inputmode="decimal" placeholder="Số lượng" aria-label="Số lượng" />
     <input class="input h-12" id="e-unit" placeholder="ĐVT" aria-label="Đơn vị tính" />
     <input class="input money h-12" id="e-price" inputmode="numeric" placeholder="Đơn giá" aria-label="Đơn giá" />
-    <button type="button" id="add-item" class="btn btn-cyan h-12 min-h-12 col-span-2 sm:col-span-1">Thêm sản phẩm</button>
+    <button type="button" id="add-item" class="btn btn-cyan h-12 min-h-12">Thêm sản phẩm</button>
   </div>
 
   <div class:list={['rounded-xl border border-xl-line bg-white overflow-auto', fit ? 'desk:min-h-0 desk:flex-1' : 'min-h-24']}>
     <table class="tbl">
       <thead>
-        <tr><th class="w-10">STT</th><th>Loại giống</th><th class="text-right">Số lượng</th><th>ĐVT</th>
-          <th class="text-right">Đơn giá</th><th class="text-right">Thành tiền</th><th class="w-10"></th></tr>
+        <tr><th class="w-10 max-sm:hidden">STT</th><th>Loại giống</th><th class="text-right">Số lượng</th><th class="max-sm:hidden">ĐVT</th>
+          <th class="text-right max-sm:hidden">Đơn giá</th><th class="text-right">Thành tiền</th><th class="w-10"></th></tr>
       </thead>
       <tbody id="items"></tbody>
     </table>
     <p id="items-empty" class="p-3 text-sm text-label2">Chưa có sản phẩm. Chọn loại giống, nhập số lượng rồi bấm "Thêm sản phẩm". Bấm vào một dòng để sửa.</p>
   </div>
 
-  <div class="flex shrink-0 flex-wrap items-end justify-between gap-x-6 gap-y-2">
-    <div class="flex flex-wrap items-end gap-2">
-      <label class="w-40"><span class="label !mb-0.5 !text-sm">{isEdit ? 'Công nợ khách' : 'Nợ hiện tại'}</span>
+  <div class="flex shrink-0 flex-wrap items-end justify-end gap-x-6 gap-y-2">
+    <div class="grid w-full grid-cols-3 items-end gap-2 md:flex md:w-auto md:flex-wrap md:justify-end">
+      <label class="min-w-0 md:w-40"><span class="label !mb-0.5 !text-sm">{isEdit ? 'Công nợ khách' : 'Nợ hiện tại'}</span>
         <input class="input money" id="debt-now" readonly value={vnd(debtNow)} /></label>
       {!isEdit && (
-        <label class="w-48"><span class="label !mb-0.5 !text-sm">Ghi thêm nợ cũ</span>
+        <label class="min-w-0 md:w-48"><span class="label !mb-0.5 !text-sm">Ghi thêm nợ cũ</span>
           <input class="input money" name="opening" id="opening" inputmode="numeric" readonly={walkIn} value={v.opening ? vnd(v.opening) : ''} placeholder="Chưa ghi sổ" /></label>
       )}
       {!isEdit && (
-        <label class="w-44"><span class="label !mb-0.5 !text-sm">Tổng nợ sau đơn</span>
+        <label class="min-w-0 md:w-44"><span class="label !mb-0.5 whitespace-nowrap !text-sm"><span class="hidden md:inline">Tổng nợ</span><span class="md:hidden">Nợ</span> sau đơn</span>
           <input class="input money font-bold" id="debt-after" readonly value="0" aria-label="Tổng nợ của khách sau đơn này" /></label>
       )}
-      <a id="opening-link" class="hidden pb-3 text-sm font-bold text-brand-olive underline" href="#">Xem sổ nợ →</a>
+      <a id="opening-link" class="col-span-3 hidden pb-3 text-sm font-bold text-brand-olive underline" href="#">Xem sổ nợ →</a>
     </div>
-    <div class="flex flex-wrap items-end justify-end gap-x-6 gap-y-2">
-    <div class="text-right"><div class="text-base font-bold md:text-lg">Tổng tiền hàng</div><div class="text-lg font-bold tabular-nums" id="t-gross">0</div></div>
+    <div class="grid w-full grid-cols-2 items-end gap-x-6 gap-y-2 md:flex md:w-auto md:flex-wrap md:justify-end">
+    <div class="md:text-right"><div class="text-base font-bold md:text-lg">Tổng tiền hàng</div><div class="text-lg font-bold tabular-nums" id="t-gross">0</div></div>
     {!isEdit && (
-      <div>
+      <div class="col-span-2 row-start-1 md:col-span-1 md:row-start-auto">
         <div class="text-base font-bold md:text-lg">Tiền cọc / Đã thanh toán</div>
         <div class="flex gap-1">
-          <div class="w-36"><input class="input money" name="deposit" id="deposit" inputmode="numeric" aria-label="Tiền cọc / đã thanh toán" value={v.deposit ? vnd(v.deposit) : ''} /></div>
-          <div class="w-36"><select class="input" name="deposit_method" aria-label="Hình thức thanh toán">
+          <div class="min-w-0 flex-1 md:w-36 md:flex-none"><input class="input money" name="deposit" id="deposit" inputmode="numeric" aria-label="Tiền cọc / đã thanh toán" value={v.deposit ? vnd(v.deposit) : ''} /></div>
+          <div class="min-w-0 flex-1 md:w-36 md:flex-none"><select class="input" name="deposit_method" aria-label="Hình thức thanh toán">
             <option value="cash" selected={v.depositMethod === 'cash'}>Tiền mặt</option>
             <option value="transfer" selected={v.depositMethod === 'transfer'}>Chuyển khoản</option>
           </select></div>
@@ -119,17 +119,17 @@ const walkIn = v.customerId === null && !v.newCustomer;
     </div>
   </div>
 
-  <div class="flex min-h-14 shrink-0 items-center justify-between gap-2">
+  <div class="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-2">
     <div class="flex items-center gap-2">
       {!isEdit && <button name="_action" value="preorder" id="preorder-btn" class="btn btn-green min-w-32" disabled={walkIn}>Đặt trước</button>}
       {!isEdit && <span id="preorder-hint" class="text-sm font-bold text-label2" hidden={!walkIn}>Chọn hoặc nhập tên khách để đặt trước</span>}
     </div>
-    <div class="flex gap-2">
-      <a href={backHref} class="btn btn-yellow min-w-28">Quay lại</a>
+    <div class="flex w-full gap-2 sm:w-auto [&>*]:flex-1 sm:[&>*]:flex-none">
+      <a href={backHref} class="btn btn-yellow min-w-0 sm:min-w-28">Quay lại</a>
       {isEdit
-        ? <button name="_action" value="cancel" formnovalidate onclick="return confirm('Hủy đơn này?')" class="btn btn-pink min-w-28">Xóa</button>
-        : <button type="button" id="clear-form" class="btn btn-pink min-w-28">Xóa</button>}
-      <button name="_action" value="save" class="btn btn-cyan min-w-28">Lưu</button>
+        ? <button name="_action" value="cancel" formnovalidate onclick="return confirm('Hủy đơn này?')" class="btn btn-pink min-w-0 sm:min-w-28">Xóa</button>
+        : <button type="button" id="clear-form" class="btn btn-pink min-w-0 sm:min-w-28">Xóa</button>}
+      <button name="_action" value="save" class="btn btn-cyan min-w-0 sm:min-w-28">Lưu</button>
     </div>
   </div>
 </form>
@@ -181,11 +181,18 @@ const walkIn = v.customerId === null && !v.newCustomer;
     tr.className = 'item-row cursor-pointer';
     tr.replaceChildren();
     const cell = (text: string, cls = '') => { const c = tr.insertCell(); c.textContent = text; c.className = cls; return c; };
-    cell('', 'stt text-center');
-    cell(vname.get(it.varietyId) ?? '?');
-    cell(fmtQty(it.qty), 'text-right');
-    cell(it.unit);
-    cell(fmt(it.price), 'text-right tabular-nums');
+    // Điện thoại chỉ hiện Loại giống | Số lượng | Thành tiền; đơn giá và ĐVT gộp vào hai ô đó.
+    cell('', 'stt text-center max-sm:hidden');
+    const name = cell(vname.get(it.varietyId) ?? '?');
+    const sub = document.createElement('div');
+    sub.className = 'text-xs text-label2 sm:hidden'; sub.textContent = `${fmt(it.price)} / ${it.unit}`;
+    name.append(sub);
+    const q = cell(fmtQty(it.qty), 'text-right');
+    const u = document.createElement('span');
+    u.className = 'sm:hidden'; u.textContent = ` ${it.unit}`;
+    q.append(u);
+    cell(it.unit, 'max-sm:hidden');
+    cell(fmt(it.price), 'text-right tabular-nums max-sm:hidden');
     cell(fmt(Math.round(it.qty * it.price)), 'text-right font-bold tabular-nums');
     const last = tr.insertCell();
     const x = document.createElement('button');
@@ -285,7 +292,7 @@ const walkIn = v.customerId === null && !v.newCustomer;
     const c = name ? customers.find((x) => norm(x.name) === norm(name)) : undefined;
     if (c) {
       idEl.value = String(c.id);
-      setHint('Khách cũ', 'text-black');
+      setHint('', '');
       openingEl.readOnly = false;
       debtNowEl.value = fmt(c.debt);
       openingLink.href = `/khach-hang/${c.id}#so-ghi-no`;
@@ -305,7 +312,7 @@ const walkIn = v.customerId === null && !v.newCustomer;
       lastFilled = { phone: '', address: '' };
     } else {
       idEl.value = '';
-      setHint('Khách lẻ', 'text-label2');
+      setHint('', '');
       openingEl.readOnly = true;
       openingEl.value = '';
       debtNowEl.value = '0';

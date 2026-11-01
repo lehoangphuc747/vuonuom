@@ -132,7 +132,7 @@ const rowsData = [
         <div><span class="block text-base font-bold">Từ ngày</span><DateInput name="from" value={from} /></div>
         <div><span class="block text-base font-bold">Đến ngày</span><DateInput name="to" value={to} /></div>
         <button class="btn btn-orange">Tìm kiếm</button>
-      <div class="ml-auto flex gap-2">
+      <div class="flex w-full flex-wrap gap-2 sm:ml-auto sm:w-auto [&>button]:flex-1 [&>button]:whitespace-nowrap sm:[&>button]:flex-none">
         <button type="button" id="bulk-start" class="btn btn-yellow">Sửa bảng</button>
         <span id="bulk-bar" hidden class="contents">
           <button type="submit" form="bulk-form" class="btn btn-cyan">Lưu tất cả</button>

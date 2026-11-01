@@ -97,16 +97,16 @@ const rowsData = [
   <div class="flex flex-col gap-2 desk:h-full desk:min-h-0">
     {error && <div class="err shrink-0">{error}</div>}
 
-    <form method="post" class="card shrink-0 grid gap-2 md:grid-cols-[13.5rem_11rem_1fr_auto] md:items-end">
+    <form method="post" class="card shrink-0 grid grid-cols-2 gap-2 md:grid-cols-[13.5rem_11rem_1fr_auto] md:items-end">
       <input type="hidden" name="_action" id="f-action" value="save" />
       <input type="hidden" name="id" id="f-id" value="" />
-      <div><span class="block text-base font-bold">Ngày tháng</span><DateInput name="date" value={d0} /></div>
+      <div class="col-span-2 md:col-span-1"><span class="block text-base font-bold">Ngày tháng</span><DateInput name="date" value={d0} /></div>
       <div><span class="block text-base font-bold">Ghi chú</span><input class="input" name="note" /></div>
       <div><span class="block text-base font-bold">Tổng tiền vật tư</span><input class="input" readonly value={`${vnd(totMoney)} VNĐ`} /></div>
-      <div class="row-span-2 self-stretch">
-        <button id="f-submit" class="btn btn-cyan h-full min-h-16 px-6">Thêm mới</button>
+      <div class="order-last col-span-2 md:order-none md:col-span-1 md:row-span-2 md:self-stretch">
+        <button id="f-submit" class="btn btn-cyan h-full w-full min-h-12 px-6 md:min-h-16">Thêm mới</button>
       </div>
-      <div><span class="block text-base font-bold">Nhập vật tư</span>
+      <div class="col-span-2 md:col-span-1"><span class="block text-base font-bold">Nhập vật tư</span>
         <input class="input" name="item" id="f-item" list="item-list" autocomplete="off" />
       </div>
       <div><span class="block text-base font-bold">Đơn giá</span><input class="input money" name="price" id="f-price" inputmode="numeric" /></div>
@@ -114,11 +114,11 @@ const rowsData = [
         <label class="flex-1"><span class="block text-base font-bold">ĐVT</span><input class="input" name="unit" id="f-unit" /></label>
         <label class="flex-1"><span class="block text-base font-bold">Số lượng</span><input class="input" name="qty" id="f-qty" inputmode="decimal" /></label>
       </div>
-      <span></span>
+      <span class="hidden md:block"></span>
     </form>
 
     <div class="rounded-xl border border-xl-line bg-white overflow-auto desk:min-h-0 desk:flex-1">
-      <table class="tbl">
+      <table class="tbl min-w-[60rem]">
         <thead><tr>
           <th class="w-12">STT</th><th>Ngày tháng</th><th>Vật tư</th><th class="text-right">Đơn giá</th><th>ĐVT</th>
           <th class="text-right">Số lượng</th><th class="text-right">Thành tiền</th><th>Trạng thái thanh toán</th>
@@ -160,7 +160,7 @@ const rowsData = [
       </table>
     </div>
 
-    <div class="flex shrink-0 justify-between gap-2">
+    <div class="flex shrink-0 justify-between gap-2 [&_.btn]:whitespace-nowrap [&_.btn]:px-3 sm:[&_.btn]:px-6">
       <div class="flex gap-2">
         <button type="button" id="export" class="btn btn-green px-6">Xuất Excel</button>
         <button type="button" id="bulk-start" class="btn btn-yellow">Sửa bảng</button>

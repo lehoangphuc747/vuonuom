@@ -83,14 +83,14 @@ const rowsData: (string | number)[][] = [
 <Layout title="Thống kê báo cáo" back={false}>
   <div class="mb-3 flex items-center gap-3">
     <a href="/khac" data-astro-prefetch="tap" class="btn btn-yellow min-h-10 shrink-0 px-3 text-base">← Quay lại</a>
-    <h1 class="flex-1 text-center text-[28px] leading-tight font-bold md:text-[40px]">THỐNG KÊ BÁO CÁO</h1>
+    <h1 class="flex-1 text-center text-[22px] leading-tight font-bold sm:text-[28px] md:text-[40px]">THỐNG KÊ BÁO CÁO</h1>
     <span class="hidden w-[7.5rem] shrink-0 md:block"></span>
   </div>
 
   <form method="get" id="ky" class="card mx-auto mb-4 flex flex-wrap items-center justify-center gap-2">
-    <div class="flex items-center gap-2">
+    <div class="grid w-full gap-2 sm:flex sm:w-auto sm:items-center">
       <DateInput name="from" value={from} />
-      <span class="font-bold">–</span>
+      <span class="hidden font-bold sm:inline">–</span>
       <DateInput name="to" value={to} />
     </div>
     <div class="flex flex-wrap items-center justify-center gap-2">

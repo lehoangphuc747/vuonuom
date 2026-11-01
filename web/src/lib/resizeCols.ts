@@ -8,7 +8,8 @@ const store = {
 
 function setup(table: HTMLTableElement, key: string) {
   const ths = [...table.querySelectorAll<HTMLTableCellElement>('thead th')];
-  if (ths.length < 2 || table.dataset.resizable) return;
+  // Điện thoại: không kéo cột và không áp độ rộng đã lưu từ máy tính, để bảng co theo màn hình.
+  if (ths.length < 2 || table.dataset.resizable || matchMedia('(max-width: 767px)').matches) return;
   table.dataset.resizable = '1';
 
   const apply = (w: number[]) => {

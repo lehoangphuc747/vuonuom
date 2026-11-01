@@ -68,6 +68,8 @@
   .tbl { @apply w-full border-collapse bg-white text-sm md:text-base; }
   .tbl th { @apply sticky top-0 z-[1] border-b-2 border-brand-olive/50 bg-[#eef3e2] text-brand-brown px-2 py-1.5 text-left font-bold whitespace-nowrap; }
   .tbl td { @apply border-b border-sep px-2 py-1.5 align-top; }
+  /* điện thoại: ô bảng không bẻ chữ thành nhiều dòng, vuốt ngang để xem thêm cột */
+  .tbl td { @apply max-md:whitespace-nowrap; }
   /* đường kẻ dọc giữa các cột cho dễ nhìn */
   .tbl th:not(:last-child), .tbl td:not(:last-child) { @apply border-r border-xl-line; }
   .tbl tbody tr[data-href], .tbl tbody tr.clickable { @apply cursor-pointer hover:bg-brand-peach/60; }

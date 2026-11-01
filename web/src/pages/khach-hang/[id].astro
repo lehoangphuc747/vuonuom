@@ -86,19 +86,19 @@ const running = new Map<number, number>();
     {collected > 0 && <div class="ok shrink-0">Đã thu {vnd(collected)} đ{collectedLedger > 0 ? `: trừ nợ cũ ${vnd(collectedLedger)} đ, trừ đơn hàng ${vnd(collected - collectedLedger)} đ` : ' (trừ đơn hàng cũ trước)'}.</div>}
     {error && <div class="err shrink-0">{error}</div>}
 
-    <div class="card grid gap-2 sm:grid-cols-3">
-      <div><div class="text-base font-bold">Nợ đơn hàng</div><input class="input" readonly value={vnd(orderDebt)} /></div>
-      <div><div class="text-base font-bold">Sổ ghi nợ riêng</div><input class="input" readonly value={vnd(ledgerBalance)} /></div>
-      <div><div class="text-base font-bold">Tổng còn nợ</div><input class:list={['input text-xl font-bold', totalDebt > 0 && 'text-red']} readonly value={vnd(totalDebt)} /></div>
+    <div class="card grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <div><div class="text-sm font-bold sm:text-base">Nợ đơn hàng</div><input class="input" readonly value={vnd(orderDebt)} /></div>
+      <div><div class="text-sm font-bold sm:text-base">Sổ ghi nợ riêng</div><input class="input" readonly value={vnd(ledgerBalance)} /></div>
+      <div class="col-span-2 sm:col-span-1"><div class="text-sm font-bold sm:text-base">Tổng còn nợ</div><input class:list={['input text-xl font-bold', totalDebt > 0 && 'text-red']} readonly value={vnd(totalDebt)} /></div>
     </div>
 
-    <form method="post" class="card grid gap-2 sm:grid-cols-2">
+    <form method="post" class="card grid grid-cols-2 gap-2">
       <input type="hidden" name="_action" value="edit" />
       <label><span class="block text-base font-bold">Tên</span><input class="input" name="name" value={c.name} required /></label>
       <label><span class="block text-base font-bold">SĐT</span><input class="input" name="phone" value={c.phone} /></label>
-      <label class="sm:col-span-2"><span class="block text-base font-bold">Địa chỉ</span><input class="input" name="address" value={c.address} /></label>
-      <label class="sm:col-span-2"><span class="block text-base font-bold">Ghi chú</span><input class="input" name="note" value={c.note} /></label>
-      <div class="flex justify-end gap-2 sm:col-span-2">
+      <label class="col-span-2"><span class="block text-base font-bold">Địa chỉ</span><input class="input" name="address" value={c.address} /></label>
+      <label class="col-span-2"><span class="block text-base font-bold">Ghi chú</span><input class="input" name="note" value={c.note} /></label>
+      <div class="col-span-2 flex justify-end gap-2">
         <a class="btn btn-yellow" href="/khach-hang">Quay lại</a>
         <button class="btn btn-pink" name="_action" value="delete" formnovalidate onclick="return confirm('Xóa khách hàng này?')">Xóa</button>
         <button class="btn btn-cyan">Lưu</button>
@@ -117,6 +117,7 @@ const running = new Map<number, number>();
 
     <section class="card">
       <h2 class="mb-2 text-lg font-bold">Lịch sử đơn</h2>
+      <div class="overflow-x-auto">
       <table class="tbl">
         <thead><tr><th>#</th><th>Ngày giao</th><th>Trạng thái</th><th class="text-right">Phải trả</th><th class="text-right">Còn nợ</th></tr></thead>
         <tbody>
@@ -130,6 +131,7 @@ const running = new Map<number, number>();
           {orders.length === 0 && <tr><td colspan="5" class="text-label2">Chưa có đơn.</td></tr>}
         </tbody>
       </table>
+      </div>
     </section>
 
     <section class="card" id="so-ghi-no">

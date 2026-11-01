@@ -63,11 +63,11 @@ for (const f of flat) {
     {ok && <div class="ok shrink-0">Đã lưu.</div>}
 
     <div class="flex shrink-0 gap-2">
-      <a href="/" data-astro-prefetch="tap" class="btn btn-yellow min-h-14 shrink-0 px-3 text-base print:hidden">← Quay lại</a>
+      <a href="/" data-astro-prefetch="tap" class="btn btn-yellow min-h-14 shrink-0 whitespace-nowrap px-3 text-sm sm:text-base print:hidden">← Quay lại</a>
       <a href={`/tim-kiem?loai=don-hang&from=${from}&to=${to}${q ? `&q=${encodeURIComponent(q)}` : ''}`}
-         class:list={['btn min-h-14 flex-1 text-xl btn-green', !isPre && 'border-2 border-black']}>Đơn hàng</a>
+         class:list={['btn min-h-14 flex-1 whitespace-nowrap text-base sm:text-xl btn-green', !isPre && 'border-2 border-black']}>Đơn hàng</a>
       <a href={`/tim-kiem?loai=dat-truoc&from=${from}&to=${to}${q ? `&q=${encodeURIComponent(q)}` : ''}`}
-         class:list={['btn min-h-14 flex-1 text-xl btn-cyan', isPre && 'border-2 border-black']}>Đặt trước</a>
+         class:list={['btn min-h-14 flex-1 whitespace-nowrap text-base sm:text-xl btn-cyan', isPre && 'border-2 border-black']}>Đặt trước</a>
     </div>
 
     <form method="get" class="card shrink-0 grid gap-2 md:grid-cols-[13.5rem_13.5rem_1fr_auto_auto] md:items-end">
