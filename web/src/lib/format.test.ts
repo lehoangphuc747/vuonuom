@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { vnd, dmy, toInt, toQty, fmtQty } from './format';
+import { vnd, dmy, toInt, toQty, fmtQty, vndWords } from './format';
 
 describe('format', () => {
   it('vnd', () => expect(vnd(1200000)).toBe('1.200.000'));
@@ -25,4 +25,15 @@ describe('format', () => {
     expect(toQty('-0,5')).toBe(-0.5);
     expect(fmtQty(-1500.5)).toBe('-1.500,5');
   });
+});
+
+describe('vndWords', () => {
+  it.each([
+    [0, 'Không đồng'],
+    [950000, 'Chín trăm năm mươi nghìn đồng'],
+    [8550246, 'Tám triệu năm trăm năm mươi nghìn hai trăm bốn mươi sáu đồng'],
+    [1005000, 'Một triệu không trăm linh năm nghìn đồng'],
+    [21015, 'Hai mươi mốt nghìn không trăm mười lăm đồng'],
+    [2000000000, 'Hai tỷ đồng'],
+  ])('%i', (n, s) => expect(vndWords(n)).toBe(s));
 });

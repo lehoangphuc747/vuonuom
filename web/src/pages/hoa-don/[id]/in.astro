@@ -3,7 +3,7 @@ import { db } from '../../../lib/db';
 import * as s from '../../../db/schema';
 import { loadOrders, loadSettings } from '../../../lib/queries';
 import { customerTotalDebt, lineTotal, orderTotals } from '../../../lib/calc';
-import { dmy, toInt, vnd } from '../../../lib/format';
+import { dmy, toInt, vnd, vndWords } from '../../../lib/format';
 import '../../../styles/global.css';
 
 const d = db();
@@ -19,6 +19,8 @@ const slug = (o.shipName || 'Khach le').normalize('NFD').replace(/\p{M}/gu, '').
 const fileName = `PhieuGiaoHang_${id}_${slug}_${o.deliveryDate}`;
 // Nợ cũ của khách trước đơn này (nợ các đơn khác + sổ ghi nợ riêng), để khách thấy tổng còn nợ.
 const oldDebt = o.customerId ? customerTotalDebt(allOrders, ledger, o.customerId) - (o.status === 'delivered' ? t.due : 0) : 0;
+// Số khách cần trả: có nợ cũ thì là tổng còn nợ, không thì là còn lại của đơn này. QR và dòng "Bằng chữ" dùng số này.
+const owed = oldDebt !== 0 ? oldDebt + (o.status === 'delivered' ? t.due : 0) : t.due;
 const bank = {
   name: cfg.bank_name || 'Vietcombank',
   account: cfg.bank_account || '0561000622321',
@@ -27,7 +29,7 @@ const bank = {
 };
 // Mã ngân hàng mặc định VCB khớp tài khoản mặc định ở trên, nên QR luôn có số tiền còn nợ (không rơi về ảnh tĩnh).
 // compact = logo VietQR + mã QR + dải napas ở đáy; dải đáy bị cắt bằng khung overflow-hidden bên dưới.
-const qr = `https://img.vietqr.io/image/${encodeURIComponent(cfg.bank_code || 'VCB')}-${encodeURIComponent(bank.account)}-compact.png?amount=${Math.max(t.due, 0)}&addInfo=${encodeURIComponent(`Don ${id}`)}&accountName=${encodeURIComponent(bank.holder)}`;
+const qr = `https://img.vietqr.io/image/${encodeURIComponent(cfg.bank_code || 'VCB')}-${encodeURIComponent(bank.account)}-compact.png?amount=${Math.max(owed, 0)}&addInfo=${encodeURIComponent(`Don ${id}`)}&accountName=${encodeURIComponent(bank.holder)}`;
 const foot = {
   phone: cfg.farm_phone || '0975805211',
   address: cfg.farm_address || 'Ka Đô - Lâm Đồng',
@@ -35,6 +37,9 @@ const foot = {
   thanks: cfg.thank_you || 'Cảm ơn quý khách đã tin tưởng và ủng hộ!',
 };
 const rows = o.items;
+// Ô nổi bật cho số khách cần trả (Còn lại, hoặc Tổng còn nợ khi có nợ cũ).
+const hiL = 'rounded-l-[10px] border-y-2 border-l-2 border-brand-brown bg-brand-peach px-3 py-1.5 text-right text-[20px] font-extrabold';
+const hiR = 'rounded-r-[10px] border-y-2 border-r-2 border-brand-brown bg-brand-peach px-3 py-1.5 text-right text-[28px] font-extrabold tabular-nums';
 const ship = o.deliveryMethod === 'ship';
 ---
 <!doctype html>
@@ -120,8 +125,9 @@ const ship = o.deliveryMethod === 'ship';
               ))}
             </tbody>
           </table>
-          <div class="flex justify-end border-t-2 border-black p-1.5">
-            <table class="border-separate border-spacing-0 text-[18px]">
+          <div class="flex items-end justify-between gap-4 border-t-2 border-black p-1.5">
+            <p class="mb-1 min-w-0 flex-1 pl-2 text-[16px]">Bằng chữ: <i class="font-semibold">{vndWords(owed)}</i></p>
+            <table class="shrink-0 whitespace-nowrap border-separate border-spacing-0 text-[18px]">
               <tbody>
                 <tr>
                   <td class="px-3 py-1 text-right font-bold">TỔNG TIỀN HÀNG</td>
@@ -138,8 +144,8 @@ const ship = o.deliveryMethod === 'ship';
                   <td class="px-3 py-1 text-right tabular-nums">{t.paid > 0 ? vnd(t.paid) : ''}</td>
                 </tr>
                 <tr>
-                  <td class="rounded-l-[10px] border-y-2 border-l-2 border-brand-brown bg-brand-peach px-3 py-1.5 text-right text-[20px] font-extrabold">CÒN LẠI</td>
-                  <td class={`rounded-r-[10px] border-y-2 border-r-2 border-brand-brown bg-brand-peach px-3 py-1.5 text-right text-[28px] font-extrabold tabular-nums ${t.due > 0 ? 'text-red' : ''}`}>{vnd(t.due)}</td>
+                  <td class={oldDebt !== 0 ? 'px-3 py-1 text-right font-bold' : hiL}>CÒN LẠI</td>
+                  <td class={oldDebt !== 0 ? 'px-3 py-1 text-right text-[24px] font-bold tabular-nums' : `${hiR} ${t.due > 0 ? 'text-red' : ''}`}>{vnd(t.due)}</td>
                 </tr>
                 {oldDebt !== 0 && (
                   <>
@@ -148,8 +154,8 @@ const ship = o.deliveryMethod === 'ship';
                       <td class="px-3 py-1 text-right tabular-nums">{vnd(oldDebt)}</td>
                     </tr>
                     <tr>
-                      <td class="border-t border-black px-3 py-1 text-right font-bold">TỔNG CÒN NỢ</td>
-                      <td class="border-t border-black px-3 py-1 text-right text-[24px] font-bold tabular-nums">{vnd(oldDebt + (o.status === 'delivered' ? t.due : 0))}</td>
+                      <td class={hiL}>TỔNG CÒN NỢ</td>
+                      <td class={`${hiR} ${owed > 0 ? 'text-red' : ''}`}>{vnd(owed)}</td>
                     </tr>
                   </>
                 )}
