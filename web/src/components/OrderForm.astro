@@ -40,9 +40,10 @@ const walkIn = v.customerId === null && !v.newCustomer;
 
   <section class="card shrink-0 grid grid-cols-2 items-start gap-x-3 gap-y-2 lg:grid-cols-4">
     <label class="col-span-2 lg:col-span-1"><span class="label !mb-0.5 !text-sm md:!text-base">Ngày giao</span><DateInput name="delivery_date" value={v.deliveryDate} id="delivery_date" /></label>
-    <div class="col-span-2 lg:col-span-1">
+    <div class="relative col-span-2 lg:col-span-1">
       <label for="customer_name" class="label !mb-0.5 !text-sm md:!text-base">Khách hàng</label>
-      <input class="input" name="ship_name" id="customer_name" list="customer-list" value={v.shipName} placeholder="Khách lẻ" autocomplete="off" />
+      <input class="input" name="ship_name" id="customer_name" value={v.shipName} placeholder="Khách lẻ" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="customer-sug" aria-expanded="false" />
+      <ul id="customer-sug" role="listbox" hidden class="absolute inset-x-0 z-50 mt-1 max-h-72 overflow-auto rounded-xl border border-xl-line bg-white py-1 shadow-xl"></ul>
       <input type="hidden" name="customer_id" id="customer_id" value={v.newCustomer ? '' : v.customerId ?? ''} />
       <div id="customer-hint" class={`pt-0.5 text-sm font-bold leading-none ${hintCls}`}>{hint}</div>
     </div>
@@ -134,9 +135,6 @@ const walkIn = v.customerId === null && !v.newCustomer;
   </div>
 </form>
 
-<datalist id="customer-list">
-  {customers.map((c) => <option value={c.name}>{c.phone}</option>)}
-</datalist>
 
 <script type="application/json" id="customers-data" set:html={json(customers)} />
 <script type="application/json" id="varieties-data" set:html={json(varieties)} />
@@ -353,6 +351,55 @@ const walkIn = v.customerId === null && !v.newCustomer;
     updateStock();
   });
   nameEl.addEventListener('input', () => syncCustomer(true));
+
+  // Gợi ý khách cũ: gõ tên/SĐT (không cần dấu), ↑↓ chọn, Enter điền.
+  const sug = $<HTMLUListElement>('#customer-sug');
+  const fold = (s: string) => norm(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+  let hits: typeof customers = [], cur = -1;
+  const closeSug = () => { sug.hidden = true; cur = -1; nameEl.setAttribute('aria-expanded', 'false'); };
+  const paint = () => sug.querySelectorAll('li').forEach((li, i) => {
+    li.classList.toggle('bg-brand-peach', i === cur);
+    li.setAttribute('aria-selected', String(i === cur));
+    if (i === cur) li.scrollIntoView({ block: 'nearest' });
+  });
+  function showSug() {
+    const q = fold(nameEl.value);
+    hits = q ? customers.filter((c) => fold(c.name).includes(q) || c.phone.includes(q)).slice(0, 8) : [];
+    if (hits.length === 1 && fold(hits[0].name) === q) hits = [];
+    if (!hits.length) return closeSug();
+    sug.innerHTML = '';
+    hits.forEach((c, i) => {
+      const li = document.createElement('li');
+      li.role = 'option';
+      li.className = 'flex cursor-pointer justify-between gap-3 px-3 py-2 hover:bg-brand-peach/60';
+      li.innerHTML = '<b></b><span class="text-label2"></span>';
+      li.firstElementChild!.textContent = c.name;
+      li.lastElementChild!.textContent = c.phone;
+      li.addEventListener('mousedown', (e) => { e.preventDefault(); pick(i); });
+      sug.append(li);
+    });
+    cur = 0;
+    sug.hidden = false;
+    nameEl.setAttribute('aria-expanded', 'true');
+    paint();
+  }
+  function pick(i: number) {
+    nameEl.value = hits[i].name;
+    closeSug();
+    syncCustomer(true);
+    recalc();
+  }
+  nameEl.addEventListener('input', showSug);
+  nameEl.addEventListener('blur', closeSug);
+  nameEl.addEventListener('keydown', (e) => {
+    if (sug.hidden) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      cur = (cur + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % hits.length;
+      paint();
+    } else if (e.key === 'Enter' && cur >= 0) { e.preventDefault(); pick(cur); }
+    else if (e.key === 'Escape') closeSug();
+  });
 
   // Ngày giao = ngày lập khi tạo mới (DateInput bắn `change` từ input ẩn delivery_date).
   if (!isEdit) form.addEventListener('change', (e) => {
