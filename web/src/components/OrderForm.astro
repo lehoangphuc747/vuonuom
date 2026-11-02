@@ -246,7 +246,7 @@ const walkIn = v.customerId === null && !v.newCustomer;
     const st = v?.unit === 'Thiên' ? stock[String(eVar.value)] : undefined;
     const over = !!st && qty(eQty.value) > st.available;
     stockEl.textContent = st
-      ? `Tồn: ${st.onHand} thiên · đã đặt trước: ${st.reserved} · còn bán được: ${st.available}${over ? ' — Vượt số còn bán được' : ''}`
+      ? `Tồn: ${fmtQty(st.onHand)} thiên · đã đặt trước: ${fmtQty(st.reserved)} · còn bán được: ${fmtQty(st.available)}${over ? ' — Vượt số còn bán được' : ''}`
       : '';
     stockEl.className = `pt-0.5 text-sm ${over ? 'font-bold text-red' : 'text-label2'}`;
   }

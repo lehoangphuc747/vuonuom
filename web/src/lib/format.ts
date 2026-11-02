@@ -12,7 +12,8 @@ export const toQty = (s: unknown) => {
 };
 /** Hiển thị số lượng có chấm hàng nghìn, phẩy thập phân: 1500.5 → "1.500,5". */
 export const fmtQty = (n: number | string) => {
-  const [i, d] = String(n).split('.');
+  // Làm tròn 2 số lẻ: cộng trừ số thực sinh đuôi kiểu 343.20000000000005.
+  const [i, d] = String(typeof n === 'number' ? Math.round(n * 100) / 100 : n).split('.');
   return i.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (d ? `,${d}` : '');
 };
 

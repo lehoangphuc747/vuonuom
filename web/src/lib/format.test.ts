@@ -21,6 +21,7 @@ describe('format', () => {
     expect(toQty('0.5')).toBe(0.5);
     expect(fmtQty(1500.5)).toBe('1.500,5');
     expect(fmtQty(800)).toBe('800');
+    expect(fmtQty(343.20000000000005)).toBe('343,2');
     expect(toQty('-1.500')).toBe(-1500);
     expect(toQty('-0,5')).toBe(-0.5);
     expect(fmtQty(-1500.5)).toBe('-1.500,5');
