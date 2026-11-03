@@ -78,6 +78,21 @@ export function stockByVariety(moves: { varietyId: number; qty: number }[], orde
   return m;
 }
 
+// Cắm vỉ xong 14 ngày mới xuất được cho khách.
+export const DAYS_TO_READY = 14;
+
+/** Các đợt cắm chưa đủ ngày xuất, ngày sớm nhất trước. */
+export function waitingBatches<M extends { date: string; varietyId: number; qty: number; kind: string }>(moves: M[], now: string) {
+  return moves
+    .filter((m) => m.kind === 'propagate' && m.qty > 0)
+    .map((m) => {
+      const ready = new Date(Date.parse(`${m.date}T00:00:00Z`) + DAYS_TO_READY * 86400_000).toISOString().slice(0, 10);
+      return { ...m, ready, daysLeft: Math.round((Date.parse(ready) - Date.parse(now)) / 86400_000) };
+    })
+    .filter((b) => b.daysLeft > 0)
+    .sort((a, b) => a.ready.localeCompare(b.ready));
+}
+
 export const expenseDue = (e: ExpenseLike) => e.total - sum(e.payments.map((p) => p.amount));
 
 const inPeriod = (d: string, p: Period) => d >= p.from && d <= p.to;

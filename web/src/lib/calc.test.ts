@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   orderTotals, customerDebt, allocateFifo, allocateCollection, stockByVariety, periodReport,
-  monthlySales, monthlyFlow, familyBalance, expenseDue, lastDiscountPct, customerTotalDebt, allCustomerDebt, type OrderLike,
+  waitingBatches, monthlySales, monthlyFlow, familyBalance, expenseDue, lastDiscountPct, customerTotalDebt, allCustomerDebt, type OrderLike,
 } from './calc';
 
 const o = (p: Partial<OrderLike> & { id: number }): OrderLike => ({
@@ -262,5 +262,16 @@ describe('luồng công nợ', () => {
       }
       expect(debtOf(w, 1)).toBe(0);
     }
+  });
+});
+
+describe('waitingBatches', () => {
+  it('chỉ giữ đợt cắm chưa đủ 14 ngày', () => {
+    const b = waitingBatches([
+      { date: '2026-11-03', varietyId: 1, qty: 143.2, kind: 'propagate' },
+      { date: '2026-10-20', varietyId: 1, qty: 50, kind: 'propagate' },
+      { date: '2026-11-03', varietyId: 1, qty: 110, kind: 'import' },
+    ], '2026-11-03');
+    expect(b.map((x) => [x.qty, x.ready, x.daysLeft])).toEqual([[143.2, '2026-11-17', 14]]);
   });
 });

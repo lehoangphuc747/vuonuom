@@ -5,7 +5,7 @@ import { db } from '../lib/db';
 import * as s from '../db/schema';
 import { asc, desc, eq } from 'drizzle-orm';
 import { loadOrders } from '../lib/queries';
-import { stockByVariety } from '../lib/calc';
+import { DAYS_TO_READY, stockByVariety, sum, waitingBatches } from '../lib/calc';
 import { dmy, fmtQty, today, toInt, toQty } from '../lib/format';
 
 const d = db();
@@ -41,6 +41,7 @@ const [orders, varieties, moves] = await Promise.all([
   d.select().from(s.stockMoves).orderBy(desc(s.stockMoves.date), desc(s.stockMoves.id)),
 ]);
 const stock = stockByVariety(moves, orders);
+const batches = waitingBatches(moves, today());
 const vname = new Map(varieties.map((v) => [v.id, v]));
 ---
 <Layout title="Tồn kho">
@@ -49,10 +50,24 @@ const vname = new Map(varieties.map((v) => [v.id, v]));
 
     <section class="card overflow-x-auto">
       <table class="tbl">
-        <thead><tr><th>Loại giống</th><th class="text-right">Tồn</th><th class="text-right">Đặt trước</th><th class="text-right">Có thể bán</th></tr></thead>
-        <tbody>{varieties.map((v) => { const x = stock.get(v.id) ?? { onHand: 0, reserved: 0, available: 0 }; return (
+        <thead><tr><th>Loại giống</th><th class="text-right">Tồn</th><th class="text-right">Xuất được</th><th class="text-right">Đang chờ</th><th class="text-right">Đặt trước</th><th class="text-right">Có thể bán</th></tr></thead>
+        <tbody>{varieties.map((v) => { const x = stock.get(v.id) ?? { onHand: 0, reserved: 0, available: 0 }; const waiting = sum(batches.filter((b) => b.varietyId === v.id).map((b) => b.qty)); return (
           <tr><td>{v.name} <span class="text-sm text-label2">({v.unit})</span></td><td class="text-right">{fmtQty(x.onHand)}</td>
+            <td class="text-right font-bold">{fmtQty(x.onHand - waiting)}</td><td class="text-right">{fmtQty(waiting)}</td>
             <td class="text-right">{fmtQty(x.reserved)}</td><td class:list={['text-right font-bold', x.available < 0 && 'text-red']}>{fmtQty(x.available)}</td></tr>); })}</tbody>
+      </table>
+    </section>
+
+    <section class="card overflow-x-auto">
+      <h2 class="mb-2 text-lg font-bold">Đợt đang chờ đủ {DAYS_TO_READY} ngày</h2>
+      <table class="tbl">
+        <thead><tr><th>Ngày cắm</th><th>Loại giống</th><th class="text-right">Thiên</th><th>Xuất được từ</th><th class="text-right">Còn</th></tr></thead>
+        <tbody>
+          {batches.map((b) => (
+            <tr><td>{dmy(b.date)}</td><td>{vname.get(b.varietyId)?.name}</td><td class="text-right">{fmtQty(b.qty)}</td><td class="font-bold">{dmy(b.ready)}</td><td class="text-right">{b.daysLeft} ngày</td></tr>
+          ))}
+          {batches.length === 0 && <tr><td colspan="5" class="text-label2">Không có đợt nào đang chờ.</td></tr>}
+        </tbody>
       </table>
     </section>
 
@@ -75,7 +90,7 @@ const vname = new Map(varieties.map((v) => [v.id, v]));
         <h2 class="text-lg font-bold">Lịch sử nhập kho</h2>
         <div class="flex gap-2">
           <a class="btn btn-green" href="/ton-kho.csv">Xuất CSV</a>
-          <a class="btn btn-yellow" href="/bao-cao">Quay lại</a>
+          <a class="btn btn-yellow" href="/khac">Quay lại</a>
         </div>
       </div>
       <table class="tbl">
