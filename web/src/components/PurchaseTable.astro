@@ -1,0 +1,54 @@
+---
+import { expenseDue } from '../lib/calc';
+import { dmy, fmtQty, vnd } from '../lib/format';
+interface Row { id: number; date: string; item: string; qty: number | null; price: number | null; total: number; note: string; payments: { amount: number }[] }
+interface Props { rows: Row[]; vendorName?: (r: Row) => string; back?: string }
+const { rows, vendorName, back = '/lay-giong' } = Astro.props;
+---
+<div class="overflow-x-auto rounded-xl border border-xl-line bg-white">
+  <table class="tbl">
+    <thead><tr>
+      <th>Ngày</th>{vendorName && <th>Vườn</th>}<th>Giống</th><th class="text-right">Số thiên</th><th class="text-right">Giá</th>
+      <th class="text-right">Thành tiền</th><th class="text-right">Còn nợ</th><th>Trả tiền</th><th>Ghi chú</th><th></th>
+    </tr></thead>
+    <tbody>
+      {rows.map((e) => { const due = expenseDue(e); return (
+        <tr>
+          <td>{dmy(e.date)}</td>{vendorName && <td>{vendorName(e)}</td>}<td>{e.item}</td>
+          <td class="text-right tabular-nums">{fmtQty(e.qty ?? 0)}</td>
+          <td class="text-right tabular-nums">{vnd(e.price ?? 0)}</td>
+          <td class="text-right font-bold tabular-nums">{vnd(e.total)}</td>
+          <td class:list={['text-right tabular-nums', due > 0 && 'font-bold text-red']}>{vnd(due)}</td>
+          <td>
+            {due > 0 && (
+              <form method="post" action="/lay-giong" class="flex items-center gap-1">
+                <input type="hidden" name="_action" value="pay" />
+                <input type="hidden" name="id" value={e.id} />
+                <input type="hidden" name="back" value={back} />
+                <input class="input money !min-h-9 w-32 !px-2 !text-sm" name="amount" inputmode="numeric" value={vnd(due)} aria-label="Số tiền trả" />
+                <button class="btn-sm bg-xl-green">Trả</button>
+              </form>
+            )}
+            {e.payments.length > 0 && (
+              <form method="post" action="/lay-giong" class="inline" onsubmit="return confirm('Xóa hết các lần trả của phiếu này?')">
+                <input type="hidden" name="_action" value="unpay" />
+                <input type="hidden" name="id" value={e.id} />
+                <input type="hidden" name="back" value={back} />
+                <button class="btn-sm bg-xl-yellow">Xóa lần trả</button>
+              </form>
+            )}
+          </td>
+          <td>{e.note}</td>
+          <td>
+            <form method="post" action="/lay-giong" onsubmit="return confirm('Xóa phiếu này? Tồn kho sẽ trừ lại số thiên đã nhập.')">
+              <input type="hidden" name="_action" value="delete" />
+              <input type="hidden" name="id" value={e.id} />
+              <input type="hidden" name="back" value={back} />
+              <button class="btn-sm bg-xl-pink">Xóa</button>
+            </form>
+          </td>
+        </tr>); })}
+      {rows.length === 0 && <tr><td colspan={vendorName ? 10 : 9} class="text-label2">Chưa có phiếu nào.</td></tr>}
+    </tbody>
+  </table>
+</div>

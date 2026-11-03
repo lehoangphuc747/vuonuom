@@ -1,0 +1,69 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import PurchaseTable from '../../components/PurchaseTable.astro';
+import { db } from '../../lib/db';
+import * as s from '../../db/schema';
+import { eq } from 'drizzle-orm';
+import { loadExpenses } from '../../lib/queries';
+import { expenseDue, sum } from '../../lib/calc';
+import { findVendor, vendorById } from '../../lib/vendors';
+import { fmtQty, toInt, vnd } from '../../lib/format';
+
+const d = db();
+const id = toInt(Astro.params.id);
+const v = await vendorById(d, id);
+if (!v) return new Response('Không tìm thấy vườn', { status: 404 });
+const rowsOf = async () => (await loadExpenses(d)).filter((e) => e.category === 'purchase' && e.vendorId === id);
+let error = '';
+if (Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  const str = (k: string) => String(f.get(k) ?? '').trim();
+  if (f.get('_action') === 'delete') {
+    if ((await rowsOf()).length) error = 'Vườn đã có phiếu lấy giống, xóa các phiếu trước.';
+    else { await d.delete(s.vendors).where(eq(s.vendors.id, id)); return Astro.redirect('/vuon'); }
+  } else {
+    const name = str('name').replace(/\s+/g, ' ');
+    const same = findVendor((await d.select().from(s.vendors)).filter((x) => x.id !== id), name);
+    if (!name) error = 'Nhập tên vườn.';
+    else if (same) error = `Đã có vườn "${same.name}".`;
+    else {
+      await d.update(s.vendors).set({ name, phone: str('phone'), address: str('address'), bankAccount: str('bank_account'), note: str('note') }).where(eq(s.vendors.id, id));
+      return Astro.redirect(`/vuon/${id}`);
+    }
+  }
+}
+const rows = (await rowsOf()).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+const total = sum(rows.map((e) => e.total));
+const debt = sum(rows.map(expenseDue));
+const thien = sum(rows.map((e) => e.qty ?? 0));
+---
+<Layout title={v.name} back={false}>
+  <div class="flex flex-col gap-2">
+    {error && <div class="err">{error}</div>}
+    <div class="card grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div><div class="text-sm font-bold sm:text-base">Đã lấy (thiên)</div><input class="input" readonly value={fmtQty(thien)} /></div>
+      <div><div class="text-sm font-bold sm:text-base">Tổng tiền</div><input class="input" readonly value={vnd(total)} /></div>
+      <div><div class="text-sm font-bold sm:text-base">Đã trả</div><input class="input" readonly value={vnd(total - debt)} /></div>
+      <div><div class="text-sm font-bold sm:text-base">Còn nợ</div><input class:list={['input font-bold', debt > 0 && 'text-red']} readonly value={vnd(debt)} /></div>
+    </div>
+
+    <form method="post" class="card grid grid-cols-2 gap-2">
+      <label><span class="block text-base font-bold">Tên vườn</span><input class="input" name="name" value={v.name} required /></label>
+      <label><span class="block text-base font-bold">SĐT</span><input class="input" name="phone" value={v.phone} /></label>
+      <label><span class="block text-base font-bold">Số tài khoản</span><input class="input" name="bank_account" value={v.bankAccount} /></label>
+      <label><span class="block text-base font-bold">Địa chỉ</span><input class="input" name="address" value={v.address} /></label>
+      <label class="col-span-2"><span class="block text-base font-bold">Ghi chú</span><input class="input" name="note" value={v.note} /></label>
+      <div class="col-span-2 flex justify-end gap-2">
+        <a class="btn btn-yellow" href="/vuon">Quay lại</a>
+        <button class="btn btn-pink" name="_action" value="delete" formnovalidate onclick="return confirm('Xóa vườn này?')">Xóa</button>
+        <button class="btn btn-cyan">Lưu</button>
+      </div>
+    </form>
+
+    <div class="flex items-center justify-between gap-2">
+      <h2 class="text-lg font-bold">Lịch sử lấy giống</h2>
+      <a class="btn btn-green" href={`/lay-giong?vuon=${encodeURIComponent(v.name)}`}>Thêm phiếu</a>
+    </div>
+    <PurchaseTable rows={rows} back={`/vuon/${id}`} />
+  </div>
+</Layout>

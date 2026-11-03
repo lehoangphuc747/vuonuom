@@ -1,0 +1,77 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { db } from '../../lib/db';
+import * as s from '../../db/schema';
+import { loadExpenses } from '../../lib/queries';
+import { expenseDue, sum } from '../../lib/calc';
+import { findVendor } from '../../lib/vendors';
+import { vnd } from '../../lib/format';
+
+const d = db();
+let error = '';
+if (Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  const str = (k: string) => String(f.get(k) ?? '').trim();
+  const name = str('name').replace(/\s+/g, ' ');
+  if (!name) error = 'Nhập tên vườn.';
+  else if (findVendor(await d.select().from(s.vendors), name)) error = `Đã có vườn "${name}".`;
+  else {
+    const [v] = await d.insert(s.vendors).values({ name, phone: str('phone'), address: str('address'), bankAccount: str('bank_account') }).returning({ id: s.vendors.id });
+    return Astro.redirect(`/vuon/${v.id}`);
+  }
+}
+const q = (Astro.url.searchParams.get('q') ?? '').trim().toLowerCase();
+const [vendors, expenses] = await Promise.all([d.select().from(s.vendors), loadExpenses(d)]);
+const purchases = expenses.filter((e) => e.category === 'purchase');
+const list = vendors
+  .map((v) => ({ ...v, debt: sum(purchases.filter((e) => e.vendorId === v.id).map(expenseDue)) }))
+  .filter((v) => !q || v.name.toLowerCase().includes(q) || v.phone.includes(q))
+  .sort((a, b) => b.debt - a.debt || a.name.localeCompare(b.name, 'vi'));
+const total = sum(list.map((v) => v.debt));
+---
+<Layout title="Danh sách vườn" back={false}>
+  <div class="flex flex-col gap-2">
+    {error && <div class="err">{error}</div>}
+    <form method="get" class="card grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
+      <div><span class="block text-base font-bold">Tên hoặc SĐT</span>
+        <input class="input" name="q" value={q} placeholder="Tất cả vườn" autocomplete="off" /></div>
+      <button class="btn btn-blue">Tìm kiếm</button>
+    </form>
+
+    <form method="post" class="card grid grid-cols-2 gap-2 md:grid-cols-[1.5fr_1fr_1.5fr_1.5fr_auto] md:items-end">
+      <label class="col-span-2 md:col-span-1"><span class="block text-base font-bold">Tên vườn mới</span><input class="input" name="name" required /></label>
+      <label><span class="block text-base font-bold">SĐT</span><input class="input" name="phone" /></label>
+      <label><span class="block text-base font-bold">Số tài khoản</span><input class="input" name="bank_account" /></label>
+      <label class="col-span-2 md:col-span-1"><span class="block text-base font-bold">Địa chỉ</span><input class="input" name="address" /></label>
+      <button class="btn btn-cyan col-span-2 md:col-span-1">Thêm vườn</button>
+    </form>
+
+    <div class="card">
+      <div class="text-base font-bold">Còn nợ vườn</div>
+      <input class="input" readonly value={`${vnd(total)} VNĐ`} />
+    </div>
+
+    <div class="overflow-auto rounded-xl border border-xl-line bg-white">
+      <table class="tbl">
+        <thead><tr><th>Tên</th><th>Số điện thoại</th><th>Địa chỉ</th><th class="text-right">Còn nợ</th></tr></thead>
+        <tbody>
+          {list.map((v) => (
+            <tr data-href={`/vuon/${v.id}`}>
+              <td class="font-bold">{v.name}</td><td>{v.phone}</td><td>{v.address}</td>
+              <td class:list={['text-right tabular-nums', v.debt > 0 && 'font-bold text-red']}>{vnd(v.debt)}</td>
+            </tr>
+          ))}
+          {list.length === 0 && <tr><td colspan="4" class="text-label2">Chưa có vườn.</td></tr>}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="flex justify-start"><a href="/khac" class="btn btn-yellow px-6">Quay lại</a></div>
+  </div>
+  <script is:inline>
+    document.querySelector('table.tbl tbody')?.addEventListener('click', (e) => {
+      const tr = e.target.closest('tr');
+      if (tr?.dataset.href) location.href = tr.dataset.href;
+    });
+  </script>
+</Layout>

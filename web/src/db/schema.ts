@@ -86,8 +86,20 @@ export const expenses = sqliteTable('expenses', {
   price: integer('price'),
   total: integer('total').notNull(),
   vendor: text('vendor').notNull().default(''),
+  // Liên kết mềm tới vendors, cố ý không đặt khóa ngoại như stock_moves.expense_id.
+  vendorId: integer('vendor_id'),
   note: text('note').notNull().default(''),
   createdAt: createdAt(), updatedAt: updatedAt(),
+});
+
+export const vendors = sqliteTable('vendors', {
+  id: id(),
+  name: text('name').notNull(),
+  phone: text('phone').notNull().default(''),
+  address: text('address').notNull().default(''),
+  bankAccount: text('bank_account').notNull().default(''),
+  note: text('note').notNull().default(''),
+  createdAt: createdAt(),
 });
 
 export const expensePayments = sqliteTable('expense_payments', {

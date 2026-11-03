@@ -43,6 +43,13 @@
       "when": 1792154148882,
       "tag": "0005_stock_expense_no_fk",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1793677306477,
+      "tag": "0006_vendors",
+      "breakpoints": true
     }
   ]
 }
