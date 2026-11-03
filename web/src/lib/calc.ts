@@ -1,5 +1,5 @@
 export type Status = 'preorder' | 'delivered' | 'cancelled';
-export type Category = 'supply' | 'labor' | 'contractor' | 'other';
+export type Category = 'supply' | 'labor' | 'contractor' | 'other' | 'purchase';
 
 export interface OrderLike {
   id: number;
@@ -93,7 +93,7 @@ export function periodReport(p: Period, orders: OrderLike[], expenses: ExpenseLi
       .filter((x) => inPeriod(x.date, p))
       .map((x) => x.amount),
   );
-  const expenseByCategory: Record<Category, number> = { supply: 0, labor: 0, contractor: 0, other: 0 };
+  const expenseByCategory: Record<Category, number> = { supply: 0, labor: 0, contractor: 0, other: 0, purchase: 0 };
   for (const e of expenses) if (inPeriod(e.date, p)) expenseByCategory[e.category] += e.total;
   const expenseTotal = sum(Object.values(expenseByCategory));
   return {
@@ -101,6 +101,7 @@ export function periodReport(p: Period, orders: OrderLike[], expenses: ExpenseLi
     profit: sales - expenseTotal,
     customerDebt: customerDebt(orders),
     payables: sum(expenses.map(expenseDue)),
+    vendorDebt: sum(expenses.filter((e) => e.category === 'purchase').map(expenseDue)),
   };
 }
 

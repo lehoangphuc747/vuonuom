@@ -6,7 +6,7 @@ import * as s from '../db/schema';
 import { asc, desc, eq } from 'drizzle-orm';
 import { loadOrders } from '../lib/queries';
 import { stockByVariety } from '../lib/calc';
-import { dmy, today, toInt, toQty } from '../lib/format';
+import { dmy, fmtQty, today, toInt, toQty } from '../lib/format';
 
 const d = db();
 let error = '';
@@ -18,7 +18,7 @@ if (Astro.request.method === 'POST') {
     const [row] = await d.select({ expenseId: s.stockMoves.expenseId }).from(s.stockMoves).where(eq(s.stockMoves.id, id));
     // Dòng sinh từ công cắm vỉ xóa ở trang Nhan cong.
     if (!row) return Astro.redirect('/ton-kho');
-    if (row.expenseId) error = 'Dòng này sinh từ công cắm vỉ — xóa ở trang Nhân công.';
+    if (row.expenseId) error = 'Dòng này sinh từ công cắm vỉ hoặc phiếu lấy giống — xóa ở trang đó.';
     else {
       await d.delete(s.stockMoves).where(eq(s.stockMoves.id, id));
       return Astro.redirect('/ton-kho');
@@ -51,8 +51,8 @@ const vname = new Map(varieties.map((v) => [v.id, v]));
       <table class="tbl">
         <thead><tr><th>Loại giống</th><th class="text-right">Tồn</th><th class="text-right">Đặt trước</th><th class="text-right">Có thể bán</th></tr></thead>
         <tbody>{varieties.map((v) => { const x = stock.get(v.id) ?? { onHand: 0, reserved: 0, available: 0 }; return (
-          <tr><td>{v.name} <span class="text-sm text-label2">({v.unit})</span></td><td class="text-right">{x.onHand}</td>
-            <td class="text-right">{x.reserved}</td><td class:list={['text-right font-bold', x.available < 0 && 'text-red']}>{x.available}</td></tr>); })}</tbody>
+          <tr><td>{v.name} <span class="text-sm text-label2">({v.unit})</span></td><td class="text-right">{fmtQty(x.onHand)}</td>
+            <td class="text-right">{fmtQty(x.reserved)}</td><td class:list={['text-right font-bold', x.available < 0 && 'text-red']}>{fmtQty(x.available)}</td></tr>); })}</tbody>
       </table>
     </section>
 

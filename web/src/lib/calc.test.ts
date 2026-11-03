@@ -87,6 +87,18 @@ describe('stockByVariety', () => {
   });
 });
 
+describe('lấy giống vườn khác', () => {
+  it('đơn 150 thiên: lời = bán − tiền giống, còn nợ vườn đến khi trả', () => {
+    const p = { from: '2026-11-01', to: '2026-11-30' };
+    const sale = o({ id: 1, deliveryDate: '2026-11-03', discount: 0, items: [{ varietyId: 1, qty: 150, price: 200_000, unit: 'Thiên' }] });
+    const buy = { category: 'purchase' as const, date: '2026-11-03', total: 19_800_000, payments: [{ amount: 5_000_000 }] };
+    const r = periodReport(p, [sale], [buy]);
+    expect(r.sales).toBe(30_000_000);
+    expect(r.profit).toBe(10_200_000);
+    expect(r.vendorDebt).toBe(14_800_000);
+  });
+});
+
 describe('periodReport', () => {
   it('không cộng trùng doanh thu', () => {
     const orders = [
@@ -103,7 +115,7 @@ describe('periodReport', () => {
     const r = periodReport({ from: '2026-03-01', to: '2026-03-31' }, orders, expenses);
     expect(r.sales).toBe(9_000);
     expect(r.cashIn).toBe(7_000);
-    expect(r.expenseByCategory).toEqual({ supply: 3_000, labor: 1_000, contractor: 0, other: 0 });
+    expect(r.expenseByCategory).toEqual({ supply: 3_000, labor: 1_000, contractor: 0, other: 0, purchase: 0 });
     expect(r.expenseTotal).toBe(4_000);
     expect(r.profit).toBe(5_000);
     expect(r.customerDebt).toBe(0);

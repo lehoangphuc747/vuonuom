@@ -49,13 +49,15 @@ const kpis = [
   { label: 'Lợi nhuận', value: r.profit, bg: 'bg-[#a8eadf]' },
   { label: 'Khách còn nợ', value: debt, bg: 'bg-[#fbe0e4]' },
 ];
-// Bảng chi tiết và file Excel giữ đủ 8 chỉ số như trước.
+// Bảng chi tiết và file Excel giữ đủ các chỉ số như trước.
 const metrics: [string, number][] = [
   ['Tổng cây tồn kho', onHand],
   ['Tổng đặt hàng', r.sales],
   ['Tổng cắm vỉ', cat.labor],
   ['Tổng dọn vỉ', cat.contractor],
   ['Tổng vật tư', vatTu],
+  ['Lấy giống vườn khác', cat.purchase],
+  ['Còn nợ vườn', r.vendorDebt],
   ['Tổng doanh thu', r.cashIn],
   ['Khách còn nợ', debt],
   ['Tổng lợi nhuận', r.profit],
@@ -65,12 +67,12 @@ const chartData = {
   months: flow.months.map((m) => `${m.slice(5)}/${m.slice(0, 4)}`),
   cashIn: flow.cashIn,
   expense: flow.expense,
-  pieLabels: ['Cắm vỉ', 'Dọn vỉ', 'Vật tư'],
-  pieValues: [cat.labor, cat.contractor, vatTu],
+  pieLabels: ['Cắm vỉ', 'Dọn vỉ', 'Vật tư', 'Lấy giống'],
+  pieValues: [cat.labor, cat.contractor, vatTu, cat.purchase],
   debtNames: debtors.map((x) => x.name),
   debtValues: debtors.map((x) => x.debt),
 };
-const CAT = { supply: 'Vật tư', labor: 'Cắm vỉ', contractor: 'Dọn vỉ', other: 'Khác' } as const;
+const CAT = { supply: 'Vật tư', labor: 'Cắm vỉ', contractor: 'Dọn vỉ', other: 'Khác', purchase: 'Lấy giống' } as const;
 const rowsData: (string | number)[][] = [
   ['Chỉ số', 'Giá trị (VNĐ)'],
   ...metrics.map(([k, v]) => [k, v]),
@@ -190,7 +192,7 @@ const rowsData: (string | number)[][] = [
 
     new Chart(document.getElementById('pie'), {
       type: 'doughnut',
-      data: { labels: c.pieLabels, datasets: [{ data: c.pieValues, backgroundColor: ['#ff8a3d', '#ffc233', '#20c4b0'], borderWidth: 2, borderColor: '#ffffff' }] },
+      data: { labels: c.pieLabels, datasets: [{ data: c.pieValues, backgroundColor: ['#ff8a3d', '#ffc233', '#20c4b0', '#5cbf2a'], borderWidth: 2, borderColor: '#ffffff' }] },
       options: { cutout: '60%', plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: { label: (x) => `${x.label}: ${money(x.raw)}` } } } },
     });
 

@@ -74,11 +74,11 @@ export const stockMoves = sqliteTable('stock_moves', {
   createdAt: createdAt(),
 });
 
-export type ExpenseCategory = 'supply' | 'labor' | 'contractor' | 'other';
+export type ExpenseCategory = 'supply' | 'labor' | 'contractor' | 'other' | 'purchase';
 
 export const expenses = sqliteTable('expenses', {
   id: id(),
-  category: text('category', { enum: ['supply', 'labor', 'contractor', 'other'] }).notNull(),
+  category: text('category', { enum: ['supply', 'labor', 'contractor', 'other', 'purchase'] }).notNull(),
   date: text('date').notNull(),
   item: text('item').notNull(),
   qty: real('qty'),

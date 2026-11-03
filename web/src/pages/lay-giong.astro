@@ -1,0 +1,146 @@
+---
+import Layout from '../layouts/Layout.astro';
+import DateInput from '../components/DateInput.astro';
+import { db } from '../lib/db';
+import * as s from '../db/schema';
+import { and, asc, eq, sql } from 'drizzle-orm';
+import { loadExpenses } from '../lib/queries';
+import { setPaid } from '../lib/expenses';
+import { expenseDue, sum } from '../lib/calc';
+import { dmy, fmtQty, today, toInt, toQty, vnd } from '../lib/format';
+
+const d = db();
+const d0 = today();
+let error = '';
+const purchases = async () => (await loadExpenses(d)).filter((e) => e.category === 'purchase');
+
+if (Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  const a = String(f.get('_action') ?? '');
+  const str = (k: string) => String(f.get(k) ?? '').trim();
+  if (a === 'save') {
+    const date = str('date') || d0;
+    const vendor = str('vendor');
+    const varietyId = toInt(str('variety_id'));
+    const qty = toQty(str('qty'));
+    const price = toInt(str('price'));
+    const [v] = await d.select().from(s.varieties).where(eq(s.varieties.id, varietyId));
+    if (!vendor) error = 'Nhập tên vườn.';
+    else if (!v) error = 'Chọn loại giống.';
+    else if (qty <= 0) error = 'Nhập số lượng lớn hơn 0.';
+    else if (price <= 0) error = 'Nhập giá lớn hơn 0.';
+    else {
+      const maxId = sql`(SELECT max(id) FROM expenses)`;
+      await d.batch([
+        d.insert(s.expenses).values({ category: 'purchase', date, item: v.name, qty, unit: v.unit, price, total: Math.round(qty * price), vendor, note: str('note') }),
+        d.insert(s.stockMoves).values({ date, varietyId, qty, kind: 'import', note: `Lấy từ ${vendor}`, expenseId: maxId }),
+      ] as [any, ...any[]]);
+      return Astro.redirect('/lay-giong');
+    }
+  } else if (a === 'pay' || a === 'unpay' || a === 'delete') {
+    const id = toInt(str('id'));
+    const e = (await purchases()).find((x) => x.id === id);
+    if (!e) error = 'Không tìm thấy phiếu.';
+    else if (a === 'unpay') { await setPaid(d, id, false); return Astro.redirect('/lay-giong'); }
+    else if (a === 'delete') {
+      await d.batch([
+        d.delete(s.stockMoves).where(and(eq(s.stockMoves.expenseId, id), eq(s.stockMoves.kind, 'import'))),
+        d.delete(s.expensePayments).where(eq(s.expensePayments.expenseId, id)),
+        d.delete(s.expenses).where(eq(s.expenses.id, id)),
+      ] as [any, ...any[]]);
+      return Astro.redirect('/lay-giong');
+    } else {
+      const amount = toInt(str('amount'));
+      const due = expenseDue(e);
+      if (amount <= 0) error = 'Nhập số tiền trả lớn hơn 0.';
+      else if (amount > due) error = `Phiếu này chỉ còn nợ ${vnd(due)} đ.`;
+      else {
+        await d.insert(s.expensePayments).values({ expenseId: id, date: str('pay_date') || d0, amount });
+        return Astro.redirect('/lay-giong');
+      }
+    }
+  }
+}
+
+const [list, varieties] = await Promise.all([
+  purchases(),
+  d.select().from(s.varieties).where(eq(s.varieties.active, true)).orderBy(asc(s.varieties.name)),
+]);
+const plants = varieties.filter((v) => v.unit.trim().toLowerCase() === 'thiên');
+const dues = new Map<string, number>();
+for (const e of list) dues.set(e.vendor, (dues.get(e.vendor) ?? 0) + expenseDue(e));
+const owing = [...dues].filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+const totalDue = sum(owing.map(([, n]) => n));
+const rows = [...list].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+---
+<Layout title="Lấy giống vườn khác" back={false}>
+  <div class="flex flex-col gap-2">
+    {error && <div class="err">{error}</div>}
+
+    <form method="post" class="card grid grid-cols-2 gap-2 md:grid-cols-[13.5rem_1.5fr_1fr_1fr_1fr_auto] md:items-end">
+      <input type="hidden" name="_action" value="save" />
+      <div class="col-span-2 md:col-span-1"><span class="block text-base font-bold">Ngày lấy</span><DateInput name="date" value={d0} /></div>
+      <label class="col-span-2 md:col-span-1"><span class="block text-base font-bold">Tên vườn</span>
+        <input class="input" name="vendor" list="vendor-list" autocomplete="off" required /></label>
+      <label class="col-span-2 md:col-span-1"><span class="block text-base font-bold">Loại giống</span>
+        <select class="input" name="variety_id">{plants.map((v) => <option value={v.id}>{v.name}</option>)}</select></label>
+      <label><span class="block text-base font-bold">Số thiên</span><input class="input" name="qty" inputmode="decimal" required /></label>
+      <label><span class="block text-base font-bold">Giá / thiên</span><input class="input money" name="price" inputmode="numeric" required /></label>
+      <button class="btn btn-cyan col-span-2 md:col-span-1">Thêm phiếu</button>
+      <label class="col-span-2 md:col-span-6"><span class="block text-base font-bold">Ghi chú</span><input class="input" name="note" /></label>
+    </form>
+
+    <section class="card">
+      <h2 class="text-lg font-bold">Còn nợ vườn: {vnd(totalDue)} đ</h2>
+      {owing.map(([name, n]) => <div class="flex justify-between gap-2 border-t border-xl-line py-1"><span>{name}</span><b class="tabular-nums">{vnd(n)}</b></div>)}
+    </section>
+
+    <div class="overflow-x-auto rounded-xl border border-xl-line bg-white">
+      <table class="tbl">
+        <thead><tr>
+          <th>Ngày</th><th>Vườn</th><th>Giống</th><th class="text-right">Số thiên</th><th class="text-right">Giá</th>
+          <th class="text-right">Thành tiền</th><th class="text-right">Còn nợ</th><th>Trả tiền</th><th>Ghi chú</th><th></th>
+        </tr></thead>
+        <tbody>
+          {rows.map((e) => { const due = expenseDue(e); return (
+            <tr>
+              <td>{dmy(e.date)}</td><td>{e.vendor}</td><td>{e.item}</td>
+              <td class="text-right tabular-nums">{fmtQty(e.qty ?? 0)}</td>
+              <td class="text-right tabular-nums">{vnd(e.price ?? 0)}</td>
+              <td class="text-right font-bold tabular-nums">{vnd(e.total)}</td>
+              <td class:list={['text-right tabular-nums', due > 0 && 'font-bold text-red']}>{vnd(due)}</td>
+              <td>
+                {due > 0 && (
+                  <form method="post" class="flex items-center gap-1">
+                    <input type="hidden" name="_action" value="pay" />
+                    <input type="hidden" name="id" value={e.id} />
+                    <input class="input money !min-h-9 w-32 !px-2 !text-sm" name="amount" inputmode="numeric" value={vnd(due)} aria-label="Số tiền trả" />
+                    <button class="btn-sm bg-xl-green">Trả</button>
+                  </form>
+                )}
+                {e.payments.length > 0 && (
+                  <form method="post" class="inline" onsubmit="return confirm('Xóa hết các lần trả của phiếu này?')">
+                    <input type="hidden" name="_action" value="unpay" />
+                    <input type="hidden" name="id" value={e.id} />
+                    <button class="btn-sm bg-xl-yellow">Xóa lần trả</button>
+                  </form>
+                )}
+              </td>
+              <td>{e.note}</td>
+              <td>
+                <form method="post" onsubmit="return confirm('Xóa phiếu này? Tồn kho sẽ trừ lại số thiên đã nhập.')">
+                  <input type="hidden" name="_action" value="delete" />
+                  <input type="hidden" name="id" value={e.id} />
+                  <button class="btn-sm bg-xl-pink">Xóa</button>
+                </form>
+              </td>
+            </tr>); })}
+          {rows.length === 0 && <tr><td colspan="10" class="text-label2">Chưa có phiếu nào.</td></tr>}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="flex justify-end"><a href="/khac" class="btn btn-yellow px-6">Quay lại</a></div>
+  </div>
+  <datalist id="vendor-list">{[...dues.keys()].map((v) => <option value={v} />)}</datalist>
+</Layout>
