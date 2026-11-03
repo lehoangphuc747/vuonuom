@@ -325,7 +325,11 @@ const walkIn = v.customerId === null && !v.newCustomer;
   [eVar, eQty, eUnit, ePrice].forEach((el) => el.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); commitEntry(); }
   }));
-  eVar.addEventListener('change', fillUnitPrice);
+  eVar.addEventListener('change', () => {
+    // Đang sửa một dòng mà chọn giống khác là muốn thêm dòng mới, không ghi đè dòng đang có.
+    if (editing) { editing = null; eQty.value = ''; addBtn.textContent = 'Thêm sản phẩm'; }
+    fillUnitPrice();
+  });
   tbody.addEventListener('click', (e) => {
     const tr = (e.target as HTMLElement).closest('tr');
     if (!tr) return;
