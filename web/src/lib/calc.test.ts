@@ -75,6 +75,14 @@ describe('stockByVariety', () => {
       ]);
     expect(s.get(1)).toEqual({ onHand: 85, reserved: 10, available: 75 });
   });
+  it('bỏ dòng tính bằng tiền', () => {
+    const s = stockByVariety([], [o({ id: 1, items: [
+      { varietyId: 1, qty: 290, price: 1, unit: 'Thiên' },
+      { varietyId: 4, qty: 1, price: 1, unit: 'VNĐ' },
+    ] })]);
+    expect(s.get(1)?.onHand).toBe(-290);
+    expect(s.has(4)).toBe(false);
+  });
 });
 
 describe('periodReport', () => {

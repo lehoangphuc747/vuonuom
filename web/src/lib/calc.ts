@@ -7,7 +7,7 @@ export interface OrderLike {
   status: Status;
   deliveryDate: string;
   discount: number;
-  items: { varietyId: number; qty: number; price: number }[];
+  items: { varietyId: number; qty: number; price: number; unit?: string }[];
   payments: { date: string; amount: number }[];
 }
 export interface ExpenseLike { category: Category; date: string; total: number; payments: { amount: number }[] }
@@ -58,6 +58,9 @@ export function allocateCollection(orders: OrderLike[], ledgerBalance: number, a
   return { ledger, allocations, leftover };
 }
 
+// Tiền Mượn, Tiền Điện... là dòng tính bằng tiền, không phải cây nên không tính vào số Thiên hay tồn kho.
+export const isPlantItem = (it: { unit?: string }) => !/^vn[dđ]$/i.test((it.unit ?? '').trim());
+
 export function stockByVariety(moves: { varietyId: number; qty: number }[], orders: OrderLike[]) {
   const m = new Map<number, { onHand: number; reserved: number; available: number }>();
   const get = (id: number) => {
@@ -67,7 +70,7 @@ export function stockByVariety(moves: { varietyId: number; qty: number }[], orde
   };
   for (const mv of moves) get(mv.varietyId).onHand += mv.qty;
   for (const o of orders)
-    for (const it of o.items) {
+    for (const it of o.items.filter(isPlantItem)) {
       if (o.status === 'delivered') get(it.varietyId).onHand -= it.qty;
       else if (o.status === 'preorder') get(it.varietyId).reserved += it.qty;
     }

@@ -5,6 +5,7 @@ import { db } from '../../lib/db';
 import * as s from '../../db/schema';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { loadOrders } from '../../lib/queries';
+import { fmtQty } from '../../lib/format';
 import { allocateCollection, customerDebt, customerTotalDebt, familyBalance, orderTotals } from '../../lib/calc';
 import { dmy, today, toInt, vnd } from '../../lib/format';
 
@@ -20,6 +21,7 @@ const ok = Astro.url.searchParams.get('ok') === '1';
 const sp = Astro.url.searchParams;
 const collected = toInt(sp.get('thu'));
 const collectedLedger = toInt(sp.get('no_cu'));
+const vname = new Map((await d.select().from(s.varieties)).map((v) => [v.id, v.name]));
 let orders = (await loadOrders(d)).filter((o) => o.customerId === id);
 let ledgerRows = await d.select().from(s.familyLedger)
   .where(eq(s.familyLedger.customerId, id)).orderBy(desc(s.familyLedger.date), desc(s.familyLedger.id));
@@ -119,16 +121,17 @@ const running = new Map<number, number>();
       <h2 class="mb-2 text-lg font-bold">Lịch sử đơn</h2>
       <div class="overflow-x-auto">
       <table class="tbl">
-        <thead><tr><th>#</th><th>Ngày giao</th><th>Trạng thái</th><th class="text-right">Phải trả</th><th class="text-right">Còn nợ</th></tr></thead>
+        <thead><tr><th>#</th><th>Ngày giao</th><th>Trạng thái</th><th>Hàng</th><th class="text-right">Phải trả</th><th class="text-right">Còn nợ</th></tr></thead>
         <tbody>
           {orders.map((o) => { const t = orderTotals(o); return (
             <tr data-href={`/hoa-don/${o.id}`}>
               <td>{o.id}</td><td>{dmy(o.deliveryDate)}</td>
               <td>{({ preorder: 'Đặt trước', delivered: 'Đã giao', cancelled: 'Đã hủy' })[o.status]}</td>
+              <td>{o.items.map((i) => `${vname.get(i.varietyId) ?? '?'} ${fmtQty(i.qty)} ${i.unit}`).join(', ')}</td>
               <td class="text-right tabular-nums">{vnd(t.payable)}</td>
               <td class="text-right tabular-nums">{vnd(o.status === 'delivered' ? t.due : 0)}</td>
             </tr>); })}
-          {orders.length === 0 && <tr><td colspan="5" class="text-label2">Chưa có đơn.</td></tr>}
+          {orders.length === 0 && <tr><td colspan="6" class="text-label2">Chưa có đơn.</td></tr>}
         </tbody>
       </table>
       </div>

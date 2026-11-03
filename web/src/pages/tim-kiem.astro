@@ -4,7 +4,7 @@ import DateInput from '../components/DateInput.astro';
 import { db } from '../lib/db';
 import * as s from '../db/schema';
 import { loadFormData } from '../lib/queries';
-import { orderTotals, stockByVariety, sum } from '../lib/calc';
+import { isPlantItem, orderTotals, stockByVariety, sum } from '../lib/calc';
 import { dmy, vnd, today } from '../lib/format';
 
 const d = db();
@@ -31,7 +31,7 @@ const totals = list.map((o) => orderTotals(o));
 const totPayable = sum(totals.map((t) => t.payable));
 const totPaid = sum(totals.map((t) => t.paid));
 const totDue = sum(totals.map((t) => t.due));
-const totQty = sum(list.flatMap((o) => o.items.map((i) => i.qty)));
+const totQty = sum(list.flatMap((o) => o.items.filter(isPlantItem).map((i) => i.qty)));
 const onHand = sum([...stockByVariety(moves, orders).values()].map((x) => x.onHand));
 
 // Mỗi dòng sản phẩm một hàng; thông tin đơn chỉ ở dòng đầu.
