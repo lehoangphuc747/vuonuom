@@ -63,6 +63,16 @@ if (Astro.request.method === 'POST') {
       await d.update(s.orders).set({ status: 'cancelled', cancelledAt: today(), cancelReason: String(f.get('reason') ?? '').trim(), updatedAt: now }).where(eq(s.orders.id, id));
       return Astro.redirect(goBack);
     }
+  } else if (action === 'delete') {
+    if (order.status !== 'cancelled') errors.push('Chỉ xóa được đơn đã hủy.');
+    else {
+      await d.batch([
+        d.delete(s.payments).where(eq(s.payments.orderId, id)),
+        d.delete(s.orderItems).where(eq(s.orderItems.orderId, id)),
+        d.delete(s.orders).where(eq(s.orders.id, id)),
+      ] as [any, ...any[]]);
+      return Astro.redirect(listHref(order.status));
+    }
   } else if (action === 'restore') {
     const to = String(f.get('to')) === 'preorder' ? 'preorder' : 'delivered';
     await d.update(s.orders).set({ status: to, cancelledAt: null, cancelReason: '', updatedAt: now }).where(eq(s.orders.id, id));
@@ -110,6 +120,10 @@ const isSaveErr = action === 'save' && errors.length > 0;
               <option value="preorder">Khôi phục: Đặt trước</option>
             </select>
             <button class="btn btn-cyan">Khôi phục</button>
+          </form>
+          <form method="post" onsubmit="return confirm('Xóa hẳn đơn này? Không khôi phục lại được.')">
+            <input type="hidden" name="_action" value="delete" />
+            <button class="btn btn-pink">Xóa đơn</button>
           </form>
         </div>
       </section>
