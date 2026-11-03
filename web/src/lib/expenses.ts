@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import * as s from '../db/schema';
 import type { DB } from './db';
-import { today } from './format';
+import { round2, today } from './format';
 
 /**
  * Trạng thái thanh toán của 1 khoản chi: "Đã thanh toán" = có đúng 1 dòng
@@ -25,6 +25,8 @@ export async function syncPaid(d: DB, id: number, total: number, paid: boolean, 
 // Quy định: 5 vỉ = 1 thiên (hiện chỉ có giống Makoto).
 export const VI_PER_THIEN = 5;
 export const thienFromVi = (vi: number) => vi / VI_PER_THIEN;
+// Cây mô mẹ có tiền công nhưng không vào tồn kho: phần vỉ không thành thiên trong tồn kho chính là số vỉ mô mẹ.
+export const motherVi = (vi: number, thien: number) => round2(vi - thien * VI_PER_THIEN);
 
 /**
  * Trạng thái thanh toán của 1 khoản chi (theo §3 của plan): "Đã thanh toán" khi

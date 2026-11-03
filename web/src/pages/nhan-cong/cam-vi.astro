@@ -5,7 +5,7 @@ import { db } from '../../lib/db';
 import * as s from '../../db/schema';
 import { asc, eq, sql } from 'drizzle-orm';
 import { loadExpenses, loadOrders } from '../../lib/queries';
-import { setPaid, isPaid, thienFromVi, syncPaid } from '../../lib/expenses';
+import { setPaid, isPaid, thienFromVi, motherVi, syncPaid } from '../../lib/expenses';
 import { stockByVariety, sum } from '../../lib/calc';
 import { dmy, fmtQty, today, toInt, toQty, vnd } from '../../lib/format';
 
@@ -24,10 +24,12 @@ if (Astro.request.method === 'POST') {
     const date = str('date') || d0;
     const varietyId = toInt(str('variety_id'));
     const trays = toQty(str('qty'));
+    const mother = toQty(str('mother'));
     const price = toInt(str('price'));
     const total = Math.round(trays * price);
     if (!varietyId) error = 'Chọn loại giống.';
     else if (trays <= 0) error = 'Số lượng (Vỉ) phải lớn hơn 0.';
+    else if (mother < 0 || mother > trays) error = 'Số vỉ cây mô mẹ phải từ 0 đến tổng số vỉ.';
     else if (price < 0) error = 'Đơn giá không được âm.';
     else {
       const maxId = sql`(SELECT max(id) FROM expenses)`;
@@ -36,7 +38,7 @@ if (Astro.request.method === 'POST') {
           category: 'labor', date, item: 'Công cắm vỉ', qty: trays, unit: 'Vỉ', price, total, note: str('note'),
         }),
         d.insert(s.stockMoves).values({
-          date, varietyId, qty: thienFromVi(trays), kind: 'propagate', note: 'Cắm vỉ', expenseId: maxId,
+          date, varietyId, qty: thienFromVi(trays - mother), kind: 'propagate', note: 'Cắm vỉ', expenseId: maxId,
         }),
       ];
       if (str('paid')) stmts.push(d.insert(s.expensePayments).values({ expenseId: maxId, date, amount: total }));
@@ -48,19 +50,21 @@ if (Astro.request.method === 'POST') {
     const date = str('date') || d0;
     const varietyId = toInt(str('variety_id'));
     const trays = toQty(str('qty'));
+    const mother = toQty(str('mother'));
     const price = toInt(str('price'));
     const total = Math.round(trays * price);
     const old = (await loadExpenses(d)).find((x) => x.id === id);
     if (!old) error = 'Không tìm thấy dòng cần sửa.';
     else if (!varietyId) error = 'Chọn loại giống.';
     else if (trays <= 0) error = 'Số lượng (Vỉ) phải lớn hơn 0.';
+    else if (mother < 0 || mother > trays) error = 'Số vỉ cây mô mẹ phải từ 0 đến tổng số vỉ.';
     else if (price < 0) error = 'Đơn giá không được âm.';
     else {
       const paid = !!str('paid');
       const wasPaid = isPaid(old);
       const stmts: any[] = [
         d.update(s.expenses).set({ date, qty: trays, price, total, note: str('note'), updatedAt: sql`(datetime('now'))` }).where(eq(s.expenses.id, id)),
-        d.update(s.stockMoves).set({ date, varietyId, qty: thienFromVi(trays) }).where(eq(s.stockMoves.expenseId, id)),
+        d.update(s.stockMoves).set({ date, varietyId, qty: thienFromVi(trays - mother) }).where(eq(s.stockMoves.expenseId, id)),
       ];
       if (paid && wasPaid) stmts.push(d.update(s.expensePayments).set({ amount: total }).where(eq(s.expensePayments.expenseId, id)));
       if (!paid && wasPaid) stmts.push(d.delete(s.expensePayments).where(eq(s.expensePayments.expenseId, id)));
@@ -75,14 +79,14 @@ if (Astro.request.method === 'POST') {
       const k = (n: string) => str(`${n}_${old.id}`);
       const trays = toQty(k('qty'));
       const price = toInt(k('price'));
-      return { old, date: k('date') || d0, varietyId: toInt(k('variety')), trays, price, total: Math.round(trays * price), note: k('note'), paid: !!k('paid') };
+      return { old, date: k('date') || d0, varietyId: toInt(k('variety')), trays, mother: toQty(k('mother')), price, total: Math.round(trays * price), note: k('note'), paid: !!k('paid') };
     });
-    const bad = upd.find((u) => !u.varietyId || u.trays <= 0 || u.price < 0);
-    if (bad) error = `Dòng ${dmy(bad.old.date)}: chọn loại giống, số lượng (Vỉ) lớn hơn 0 và đơn giá không âm.`;
+    const bad = upd.find((u) => !u.varietyId || u.trays <= 0 || u.mother < 0 || u.mother > u.trays || u.price < 0);
+    if (bad) error = `Dòng ${dmy(bad.old.date)}: chọn loại giống, số lượng (Vỉ) lớn hơn 0, số vỉ cây mô mẹ không vượt tổng số vỉ và đơn giá không âm.`;
     else {
       const stmts: any[] = upd.flatMap((u) => [
         d.update(s.expenses).set({ date: u.date, qty: u.trays, price: u.price, total: u.total, note: u.note, updatedAt: sql`(datetime('now'))` }).where(eq(s.expenses.id, u.old.id)),
-        d.update(s.stockMoves).set({ date: u.date, varietyId: u.varietyId, qty: thienFromVi(u.trays) }).where(eq(s.stockMoves.expenseId, u.old.id)),
+        d.update(s.stockMoves).set({ date: u.date, varietyId: u.varietyId, qty: thienFromVi(u.trays - u.mother) }).where(eq(s.stockMoves.expenseId, u.old.id)),
       ]);
       if (stmts.length) await d.batch(stmts as [any, ...any[]]);
       for (const u of upd) await syncPaid(d, u.old.id, u.total, u.paid, isPaid(u.old));
@@ -114,14 +118,15 @@ for (const m of moves) if (m.expenseId) {
   thienByExpense.set(m.expenseId, (thienByExpense.get(m.expenseId) ?? 0) + m.qty);
   varietyByExpense.set(m.expenseId, m.varietyId);
 }
+const motherOf = (e: { id: number; qty: number | null }) => motherVi(e.qty ?? 0, thienByExpense.get(e.id) ?? 0);
 const list = expenses.filter((e) => e.category === 'labor' && e.date >= from && e.date <= to);
 const totMoney = sum(list.map((e) => e.total));
 const totThien = sum(list.map((e) => thienByExpense.get(e.id) ?? 0));
 const onHand = sum([...stockByVariety(moves, orders).values()].map((x) => x.onHand));
 const json = (x: unknown) => JSON.stringify(x).replace(/</g, '\\u003c');
 const rowsData = [
-  ['Ngày', 'Số lượng (Vỉ)', 'Đơn giá', 'Thành tiền', 'Số lượng (Thiên)', 'Thanh toán', 'Ghi chú'],
-  ...list.map((e) => [dmy(e.date), e.qty ?? '', vnd(e.price ?? 0), vnd(e.total), thienByExpense.get(e.id) ?? '', isPaid(e) ? 'Đã thanh toán' : 'Chưa thanh toán', e.note]),
+  ['Ngày', 'Số lượng (Vỉ)', 'Cây mô mẹ (Vỉ)', 'Đơn giá', 'Thành tiền', 'Số lượng (Thiên)', 'Thanh toán', 'Ghi chú'],
+  ...list.map((e) => [dmy(e.date), e.qty ?? '', motherOf(e), vnd(e.price ?? 0), vnd(e.total), thienByExpense.get(e.id) ?? '', isPaid(e) ? 'Đã thanh toán' : 'Chưa thanh toán', e.note]),
 ];
 ---
 <Layout title="Công cắm vỉ" fit back="/nhan-cong">
@@ -152,7 +157,7 @@ const rowsData = [
     <div class="rounded-xl border border-xl-line bg-white overflow-auto desk:min-h-0 desk:flex-1">
       <table class="tbl">
         <thead><tr>
-          <th>Ngày</th><th>Loại giống</th><th class="text-right">Số lượng (Vỉ)</th><th class="text-right">Đơn giá (VNĐ/Vỉ)</th>
+          <th>Ngày</th><th>Loại giống</th><th class="text-right">Số lượng (Vỉ)</th><th class="text-right">Cây mô mẹ (Vỉ)</th><th class="text-right">Đơn giá (VNĐ/Vỉ)</th>
           <th class="text-right">Thành tiền</th><th class="text-right">Số lượng (Thiên)</th><th>Trạng thái thanh toán</th>
           <th>Ghi chú</th><th class="w-20"></th>
         </tr></thead>
@@ -162,6 +167,7 @@ const rowsData = [
               <td data-f="date" data-t="date" data-v={e.date}>{dmy(e.date)}</td>
               <td data-f="variety" data-t="select" data-v={varietyByExpense.get(e.id) ?? ''} data-opts={JSON.stringify(varieties.map((x) => [x.id, x.name]))}>{varieties.find((x) => x.id === varietyByExpense.get(e.id))?.name ?? ''}</td>
               <td class="text-right tabular-nums" data-f="qty" data-t="num" data-v={e.qty ?? ''}>{e.qty ?? ''}</td>
+              <td class="text-right tabular-nums" data-f="mother" data-t="num" data-v={motherOf(e)}>{motherOf(e) ? fmtQty(motherOf(e)) : ''}</td>
               <td class="text-right tabular-nums" data-f="price" data-t="money" data-v={e.price ?? 0}>{e.price != null ? vnd(e.price) : ''}</td>
               <td class="text-right font-bold tabular-nums">{vnd(e.total)}</td>
               <td class="text-right tabular-nums">{thienByExpense.has(e.id) ? thienByExpense.get(e.id) : ''}</td>
@@ -177,7 +183,7 @@ const rowsData = [
               <td data-f="note" data-v={e.note}>{e.note}</td>
               <td class="act whitespace-nowrap">
                 <button type="button" class="edit-row btn-sm bg-xl-yellow "
-                  data-id={e.id} data-date={e.date} data-variety={varietyByExpense.get(e.id) ?? ''} data-qty={e.qty ?? ''}
+                  data-id={e.id} data-date={e.date} data-variety={varietyByExpense.get(e.id) ?? ''} data-qty={e.qty ?? ''} data-mother={motherOf(e)}
                   data-price={e.price ?? 0} data-note={e.note} data-paid={isPaid(e) ? '1' : ''}>Sửa</button>
                 <form method="post" class="inline" onsubmit="return confirm('Xóa dòng này?')">
                   <input type="hidden" name="_action" value="delete" />
@@ -187,7 +193,7 @@ const rowsData = [
               </td>
             </tr>
           ))}
-          {list.length === 0 && <tr><td colspan="9" class="text-label2">Không có dòng nào trong kỳ.</td></tr>}
+          {list.length === 0 && <tr><td colspan="10" class="text-label2">Không có dòng nào trong kỳ.</td></tr>}
         </tbody>
       </table>
     </div>
@@ -207,9 +213,10 @@ const rowsData = [
         </select>
       </label>
       <label><span class="block text-base font-bold">Số lượng (Vỉ)</span><input class="input" name="qty" id="f-qty" inputmode="decimal" /></label>
+      <label><span class="block text-base font-bold">Trong đó cây mô mẹ (Vỉ)</span><input class="input" name="mother" id="f-mother" inputmode="decimal" /></label>
       <label><span class="block text-base font-bold">Đơn giá (VNĐ/Vỉ)</span><input class="input money" name="price" id="f-price" inputmode="numeric" /></label>
       <label><span class="block text-base font-bold">Thành tiền</span><input class="input" id="f-total" readonly value="0" /></label>
-      <label><span class="block text-base font-bold">Số lượng thiên = 5 vỉ / 1 thiên</span><input class="input" id="f-thien" readonly value="0" /></label>
+      <label class="sm:col-span-2"><span class="block text-base font-bold">Thiên cộng vào tồn kho (trừ cây mô mẹ, 5 vỉ = 1 thiên)</span><input class="input" id="f-thien" readonly value="0" /></label>
       <label class="flex w-fit cursor-pointer items-center gap-2 border border-xl-line bg-xl-bg px-3 py-2 text-base font-bold sm:col-span-2">
         <input type="checkbox" name="paid" id="f-paid" value="1" /> Đã thanh toán
       </label>
@@ -237,7 +244,7 @@ const rowsData = [
     const recompute = () => {
       const vi = qty($<HTMLInputElement>('#f-qty').value);
       totalEl.value = fmt(Math.round(vi * int($<HTMLInputElement>('#f-price').value)));
-      thienEl.value = fmtQty(vi / 5);
+      thienEl.value = fmtQty((vi - qty($<HTMLInputElement>('#f-mother').value)) / 5);
     };
 
     // form.reset() không đụng tới chữ ngày hiển thị của DateInput, nên đặt lại qua event "datevalue".
@@ -271,6 +278,7 @@ const rowsData = [
       setDate(ds.date!);
       $<HTMLSelectElement>('#f-variety').value = ds.variety ?? '';
       $<HTMLInputElement>('#f-qty').value = ds.qty ? fmtQty(ds.qty) : '';
+      $<HTMLInputElement>('#f-mother').value = Number(ds.mother) ? fmtQty(ds.mother!) : '';
       $<HTMLInputElement>('#f-price').value = fmt(Number(ds.price));
       $<HTMLInputElement>('#f-paid').checked = !!ds.paid;
       $<HTMLInputElement>('input[name=note]').value = ds.note ?? '';

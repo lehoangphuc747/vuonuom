@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isPaid, thienFromVi } from './expenses';
+import { isPaid, motherVi, thienFromVi } from './expenses';
 
 // §3 của plan: "Đã thanh toán" = có 1 dòng expense_payments bằng ĐÚNG total;
 // "Chưa thanh toán" = không có dòng nào. Trả một phần vẫn là chưa thanh toán.
@@ -24,5 +24,12 @@ describe('thienFromVi', () => {
   it('5 vỉ = 1 thiên', () => {
     expect(thienFromVi(5)).toBe(1);
     expect(thienFromVi(1517)).toBe(303.4);
+  });
+});
+
+describe('motherVi', () => {
+  it('lấy lại số vỉ mô mẹ từ tổng vỉ và số thiên trong tồn kho', () => {
+    expect(motherVi(1362, thienFromVi(1362 - 646))).toBe(646);
+    expect(motherVi(100, thienFromVi(100))).toBe(0);
   });
 });

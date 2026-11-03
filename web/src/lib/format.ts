@@ -3,7 +3,7 @@ export const vnd = (n: number) => nf.format(Math.round(n));
 export const dmy = (iso: string) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
 export const today = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
 export const toInt = (s: unknown) => Number(String(s ?? '').replace(/[^\d-]/g, '')) || 0;
-const round2 = (n: number) => Math.round(n * 100) / 100;
+export const round2 = (n: number) => Math.round(n * 100) / 100;
 // Số lượng kiểu Việt, tối đa 2 số lẻ: "1.500" = 1500, "1,25" = 1.25; "0.5" (kiểu máy) vẫn hiểu là 0.5.
 export const toQty = (s: unknown) => {
   const t = String(s ?? '').trim();
