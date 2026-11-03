@@ -69,9 +69,9 @@ describe('stockByVariety', () => {
     const s = stockByVariety(
       [{ varietyId: 1, qty: 100 }, { varietyId: 1, qty: 20 }, { varietyId: 1, qty: -5 }],
       [
-        o({ id: 1, items: [{ varietyId: 1, qty: 30, price: 1 }] }),
-        o({ id: 2, status: 'cancelled', items: [{ varietyId: 1, qty: 50, price: 1 }] }),
-        o({ id: 3, status: 'preorder', items: [{ varietyId: 1, qty: 10, price: 1 }] }),
+        o({ id: 1, items: [{ varietyId: 1, qty: 30, price: 1, unit: 'Thiên' }] }),
+        o({ id: 2, status: 'cancelled', items: [{ varietyId: 1, qty: 50, price: 1, unit: 'Thiên' }] }),
+        o({ id: 3, status: 'preorder', items: [{ varietyId: 1, qty: 10, price: 1, unit: 'Thiên' }] }),
       ]);
     expect(s.get(1)).toEqual({ onHand: 85, reserved: 10, available: 75 });
   });
@@ -79,9 +79,11 @@ describe('stockByVariety', () => {
     const s = stockByVariety([], [o({ id: 1, items: [
       { varietyId: 1, qty: 290, price: 1, unit: 'Thiên' },
       { varietyId: 4, qty: 1, price: 1, unit: 'VNĐ' },
+      { varietyId: 5, qty: 1, price: 1, unit: 'đồng' },
     ] })]);
     expect(s.get(1)?.onHand).toBe(-290);
     expect(s.has(4)).toBe(false);
+    expect(s.has(5)).toBe(false);
   });
 });
 

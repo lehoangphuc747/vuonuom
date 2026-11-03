@@ -58,8 +58,8 @@ export function allocateCollection(orders: OrderLike[], ledgerBalance: number, a
   return { ledger, allocations, leftover };
 }
 
-// Tiền Mượn, Tiền Điện... là dòng tính bằng tiền, không phải cây nên không tính vào số Thiên hay tồn kho.
-export const isPlantItem = (it: { unit?: string }) => !/^vn[dđ]$/i.test((it.unit ?? '').trim());
+// Chỉ dòng đơn vị Thiên (Makoto) mới là cây; Tiền Mượn, Tiền Điện... không tính vào số Thiên hay tồn kho.
+export const isPlantItem = (it: { unit?: string }) => (it.unit ?? '').trim().toLowerCase() === 'thiên';
 
 export function stockByVariety(moves: { varietyId: number; qty: number }[], orders: OrderLike[]) {
   const m = new Map<number, { onHand: number; reserved: number; available: number }>();
