@@ -9,8 +9,9 @@ import { dmy, vnd, today } from '../lib/format';
 
 const d = db();
 const p = Astro.url.searchParams;
-const loai = p.get('loai') === 'dat-truoc' ? 'dat-truoc' : 'don-hang';
+const loai = p.get('loai') === 'dat-truoc' || p.get('loai') === 'da-huy' ? p.get('loai')! : 'don-hang';
 const isPre = loai === 'dat-truoc';
+const isCancelled = loai === 'da-huy';
 const d0 = today();
 const from = p.get('from') || `${d0.slice(0, 7)}-01`;
 const to = p.get('to') || d0;
@@ -22,7 +23,7 @@ const { orders, varieties, moves, customers } = await loadFormData(d);
 const vname = new Map(varieties.map((v) => [v.id, v.name]));
 const json = (x: unknown) => JSON.stringify(x).replace(/</g, '\\u003c');
 
-const status = isPre ? 'preorder' : 'delivered';
+const status = isPre ? 'preorder' : isCancelled ? 'cancelled' : 'delivered';
 const list = orders.filter((o) =>
   o.status === status && o.deliveryDate >= from && o.deliveryDate <= to &&
   (!q || o.shipName.toLowerCase().includes(q) || o.shipPhone.includes(q)));
@@ -65,9 +66,11 @@ for (const f of flat) {
     <div class="flex shrink-0 gap-2">
       <a href="/" data-astro-prefetch="tap" class="btn btn-yellow min-h-14 shrink-0 whitespace-nowrap px-3 text-sm sm:text-base print:hidden">← Quay lại</a>
       <a href={`/tim-kiem?loai=don-hang&from=${from}&to=${to}${q ? `&q=${encodeURIComponent(q)}` : ''}`}
-         class:list={['btn min-h-14 flex-1 whitespace-nowrap text-base sm:text-xl btn-green', !isPre && 'border-2 border-black']}>Đơn hàng</a>
+         class:list={['btn min-h-14 flex-1 whitespace-nowrap text-base sm:text-xl btn-green', loai === 'don-hang' && 'border-2 border-black']}>Đơn hàng</a>
       <a href={`/tim-kiem?loai=dat-truoc&from=${from}&to=${to}${q ? `&q=${encodeURIComponent(q)}` : ''}`}
          class:list={['btn min-h-14 flex-1 whitespace-nowrap text-base sm:text-xl btn-cyan', isPre && 'border-2 border-black']}>Đặt trước</a>
+      <a href={`/tim-kiem?loai=da-huy&from=${from}&to=${to}${q ? `&q=${encodeURIComponent(q)}` : ''}`}
+         class:list={['btn min-h-14 flex-1 whitespace-nowrap text-base sm:text-xl btn-pink', isCancelled && 'border-2 border-black']}>Đã hủy</a>
     </div>
 
     <form method="get" class="card shrink-0 grid gap-2 md:grid-cols-[13.5rem_13.5rem_1fr_auto_auto] md:items-end">
@@ -83,7 +86,7 @@ for (const f of flat) {
       </div>
     </form>
 
-    <div class="card shrink-0 grid grid-cols-2 gap-2 lg:grid-cols-4">
+    <div class:list={['card shrink-0 grid grid-cols-2 gap-2 lg:grid-cols-4', isCancelled && 'hidden']}>
       {isPre ? (
         <>
           <div><div class="text-base font-bold">Tổng cọc nhận</div><input class="input" readonly value={vnd(totPaid)} /></div>
@@ -156,7 +159,7 @@ for (const f of flat) {
     </div>
   </div>
 
-  <dialog id="xu-ly" data-pre={isPre ? '1' : '0'} class="m-auto w-[min(94vw,42rem)] rounded-xl border border-xl-line bg-white p-3">
+  <dialog id="xu-ly" data-pre={isPre ? '1' : '0'} data-cancelled={isCancelled ? '1' : '0'} class="m-auto w-[min(94vw,42rem)] rounded-xl border border-xl-line bg-white p-3">
     <div class="card bg-xl-peach text-lg font-bold">
       <div>Khách hàng: <span id="x-name"></span></div>
       <div>Ngày giao: <span id="x-date"></span></div>
@@ -242,6 +245,8 @@ for (const f of flat) {
     document.querySelector('#tbl tbody')!.addEventListener('click', (e) => {
       const tr = (e.target as HTMLElement).closest('tr') as HTMLTableRowElement | null;
       if (!tr?.dataset.order) return;
+      // Đơn đã hủy không thu tiền hay giao được: mở thẳng trang đơn để khôi phục hoặc xóa.
+      if (dlg.dataset.cancelled === '1') { location.href = `/hoa-don/${JSON.parse(tr.dataset.order).id}`; return; }
       openDialog(JSON.parse(tr.dataset.order) as Order);
     });
 
@@ -274,7 +279,7 @@ for (const f of flat) {
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'TraCuu');
       const from = document.querySelector('input[name=from]') as HTMLInputElement;
       const to = document.querySelector('input[name=to]') as HTMLInputElement;
-      XLSX.writeFile(wb, `${isPre ? 'TraCuu_DatTruoc' : 'TraCuu_DonHang'}_${from.value}_${to.value}.xlsx`);
+      XLSX.writeFile(wb, `${isPre ? 'TraCuu_DatTruoc' : dlg.dataset.cancelled === '1' ? 'TraCuu_DaHuy' : 'TraCuu_DonHang'}_${from.value}_${to.value}.xlsx`);
     });
   </script>
 </Layout>

@@ -24,7 +24,7 @@ const backUrl = (f: FormData) => {
   const b = String(f.get('back') ?? '');
   return b.startsWith('/tim-kiem') ? b : null;
 };
-const listHref = (st: string) => `/tim-kiem?loai=${st === 'preorder' ? 'dat-truoc' : 'don-hang'}`;
+const listHref = (st: string) => `/tim-kiem?loai=${st === 'preorder' ? 'dat-truoc' : st === 'cancelled' ? 'da-huy' : 'don-hang'}`;
 
 if (Astro.request.method === 'POST') {
   const f = await Astro.request.formData();
