@@ -26,10 +26,10 @@ const presets = [
 const quarters = [1, 2, 3, 4].map((q) => ({ label: `Quý ${q}`, from: `${ym(yy, q * 3 - 2)}-01`, to: `${ym(yy, q * 3)}-${lastDay(yy, q * 3)}` }));
 const curQ = quarters.find((q) => q.from === from && q.to === to);
 const d = db();
-const [orders, expenses, ledger, moves, customers] = await Promise.all([
-  loadOrders(d), loadExpenses(d), d.select().from(s.familyLedger), d.select().from(s.stockMoves), d.select().from(s.customers),
+const [orders, expenses, ledger, moves, customers, vendorPayments] = await Promise.all([
+  loadOrders(d), loadExpenses(d), d.select().from(s.familyLedger), d.select().from(s.stockMoves), d.select().from(s.customers), d.select().from(s.vendorPayments),
 ]);
-const r = periodReport({ from, to }, orders, expenses);
+const r = periodReport({ from, to }, orders, expenses, vendorPayments);
 const onHand = sum([...stockByVariety(moves, orders).values()].map((x) => x.onHand));
 const cat = r.expenseByCategory;
 const vatTu = cat.supply + cat.other;

@@ -3,11 +3,12 @@ import Layout from '../../layouts/Layout.astro';
 import PurchaseTable from '../../components/PurchaseTable.astro';
 import { db } from '../../lib/db';
 import * as s from '../../db/schema';
-import { eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import { loadExpenses } from '../../lib/queries';
 import { expenseDue, sum } from '../../lib/calc';
 import { findVendor, vendorById } from '../../lib/vendors';
-import { fmtQty, toInt, vnd } from '../../lib/format';
+import DateInput from '../../components/DateInput.astro';
+import { dmy, fmtQty, toInt, today, vnd } from '../../lib/format';
 
 const d = db();
 const id = toInt(Astro.params.id);
@@ -18,8 +19,20 @@ let error = '';
 if (Astro.request.method === 'POST') {
   const f = await Astro.request.formData();
   const str = (k: string) => String(f.get(k) ?? '').trim();
-  if (f.get('_action') === 'delete') {
+  const a = f.get('_action');
+  if (a === 'pay') {
+    const amount = toInt(str('amount'));
+    if (amount <= 0) error = 'Nhập số tiền trả lớn hơn 0.';
+    else {
+      await d.insert(s.vendorPayments).values({ vendorId: id, date: str('date') || today(), amount, note: str('note') });
+      return Astro.redirect(`/vuon/${id}`);
+    }
+  } else if (a === 'unpay') {
+    await d.delete(s.vendorPayments).where(and(eq(s.vendorPayments.id, toInt(str('id'))), eq(s.vendorPayments.vendorId, id)));
+    return Astro.redirect(`/vuon/${id}`);
+  } else if (a === 'delete') {
     if ((await rowsOf()).length) error = 'Vườn đã có phiếu lấy giống, xóa các phiếu trước.';
+    else if ((await d.select().from(s.vendorPayments).where(eq(s.vendorPayments.vendorId, id))).length) error = 'Vườn đã có tiền trả, xóa các lần trả trước.';
     else { await d.delete(s.vendors).where(eq(s.vendors.id, id)); return Astro.redirect('/vuon'); }
   } else {
     const name = str('name').replace(/\s+/g, ' ');
@@ -34,7 +47,9 @@ if (Astro.request.method === 'POST') {
 }
 const rows = (await rowsOf()).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
 const total = sum(rows.map((e) => e.total));
-const debt = sum(rows.map(expenseDue));
+const pays = await d.select().from(s.vendorPayments).where(eq(s.vendorPayments.vendorId, id)).orderBy(desc(s.vendorPayments.date), desc(s.vendorPayments.id));
+const prepaid = sum(pays.map((x) => x.amount));
+const debt = sum(rows.map(expenseDue)) - prepaid;
 const thien = sum(rows.map((e) => e.qty ?? 0));
 ---
 <Layout title={v.name} back={false}>
@@ -44,7 +59,7 @@ const thien = sum(rows.map((e) => e.qty ?? 0));
       <div><div class="text-sm font-bold sm:text-base">Đã lấy (thiên)</div><input class="input" readonly value={fmtQty(thien)} /></div>
       <div><div class="text-sm font-bold sm:text-base">Tổng tiền</div><input class="input" readonly value={vnd(total)} /></div>
       <div><div class="text-sm font-bold sm:text-base">Đã trả</div><input class="input" readonly value={vnd(total - debt)} /></div>
-      <div><div class="text-sm font-bold sm:text-base">Còn nợ</div><input class:list={['input font-bold', debt > 0 && 'text-red']} readonly value={vnd(debt)} /></div>
+      <div><div class="text-sm font-bold sm:text-base">{debt < 0 ? 'Đã trả dư' : 'Còn nợ'}</div><input class:list={['input font-bold', debt > 0 && 'text-red']} readonly value={vnd(Math.abs(debt))} /></div>
     </div>
 
     <form method="post" class="card grid grid-cols-2 gap-2">
@@ -60,10 +75,40 @@ const thien = sum(rows.map((e) => e.qty ?? 0));
       </div>
     </form>
 
+    <form method="post" class="card grid grid-cols-2 gap-2 md:grid-cols-[13.5rem_1fr_2fr_auto] md:items-end">
+      <input type="hidden" name="_action" value="pay" />
+      <h2 class="col-span-2 text-lg font-bold md:col-span-4">Trả tiền vườn (trả trước hoặc trả một phần)</h2>
+      <div class="col-span-2 md:col-span-1"><span class="block text-base font-bold">Ngày trả</span><DateInput name="date" value={today()} /></div>
+      <label class="col-span-2 md:col-span-1"><span class="block text-base font-bold">Số tiền</span><input class="input money" name="amount" inputmode="numeric" required /></label>
+      <label class="col-span-2 md:col-span-1"><span class="block text-base font-bold">Ghi chú</span><input class="input" name="note" /></label>
+      <button class="btn btn-green col-span-2 md:col-span-1">Ghi trả tiền</button>
+    </form>
+
+    {pays.length > 0 && (
+      <div class="overflow-x-auto rounded-xl border border-xl-line bg-white">
+        <table class="tbl">
+          <thead><tr><th>Ngày trả</th><th class="text-right">Số tiền</th><th>Ghi chú</th><th></th></tr></thead>
+          <tbody>{pays.map((x) => (
+            <tr>
+              <td>{dmy(x.date)}</td><td class="text-right font-bold tabular-nums">{vnd(x.amount)}</td><td>{x.note}</td>
+              <td>
+                <form method="post" onsubmit="return confirm('Xóa lần trả này?')">
+                  <input type="hidden" name="_action" value="unpay" />
+                  <input type="hidden" name="id" value={x.id} />
+                  <button class="btn-sm bg-xl-pink">Xóa</button>
+                </form>
+              </td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+    )}
+
     <div class="flex items-center justify-between gap-2">
       <h2 class="text-lg font-bold">Lịch sử lấy giống</h2>
       <a class="btn btn-green" href={`/lay-giong?vuon=${encodeURIComponent(v.name)}`}>Thêm phiếu</a>
     </div>
+    {prepaid > 0 && <p class="text-base text-label2">Cột "Còn nợ" của từng phiếu chưa trừ tiền ở mục Trả tiền vườn; số đúng là ô {debt < 0 ? 'Đã trả dư' : 'Còn nợ'} ở trên cùng.</p>}
     <PurchaseTable rows={rows} back={`/vuon/${id}`} />
   </div>
 </Layout>

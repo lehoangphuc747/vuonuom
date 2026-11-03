@@ -102,6 +102,16 @@ export const vendors = sqliteTable('vendors', {
   createdAt: createdAt(),
 });
 
+// Tiền trả cho vườn không gắn với phiếu nào, kể cả trả trước khi lấy hàng.
+export const vendorPayments = sqliteTable('vendor_payments', {
+  id: id(),
+  vendorId: integer('vendor_id').notNull(),
+  date: text('date').notNull(),
+  amount: integer('amount').notNull(),
+  note: text('note').notNull().default(''),
+  createdAt: createdAt(),
+});
+
 export const expensePayments = sqliteTable('expense_payments', {
   id: id(),
   expenseId: integer('expense_id').notNull().references(() => expenses.id, { onDelete: 'cascade' }),

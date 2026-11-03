@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   orderTotals, customerDebt, allocateFifo, allocateCollection, stockByVariety, periodReport,
-  waitingBatches, monthlySales, monthlyFlow, familyBalance, expenseDue, lastDiscountPct, customerTotalDebt, allCustomerDebt, type OrderLike,
+  waitingBatches, vendorBalances, totalVendorDebt, monthlySales, monthlyFlow, familyBalance, expenseDue, lastDiscountPct, customerTotalDebt, allCustomerDebt, type OrderLike,
 } from './calc';
 
 const o = (p: Partial<OrderLike> & { id: number }): OrderLike => ({
@@ -273,5 +273,16 @@ describe('waitingBatches', () => {
       { date: '2026-11-03', varietyId: 1, qty: 110, kind: 'import' },
     ], '2026-11-03');
     expect(b.map((x) => [x.qty, x.ready, x.daysLeft])).toEqual([[143.2, '2026-11-17', 14]]);
+  });
+});
+
+describe('vendorBalances', () => {
+  const buy = (vendorId: number, total: number, paid = 0) => ({ category: 'purchase' as const, date: '2026-11-03', total, vendorId, payments: paid ? [{ amount: paid }] : [] });
+  it('trừ tiền trả trước; dư ở vườn này không bù nợ vườn khác', () => {
+    const b = vendorBalances([buy(1, 6_000_000), buy(2, 5_000_000, 1_000_000)], [{ vendorId: 1, amount: 10_000_000 }, { vendorId: 3, amount: 500_000 }]);
+    expect(b.get(1)).toBe(-4_000_000);
+    expect(b.get(2)).toBe(4_000_000);
+    expect(b.get(3)).toBe(-500_000);
+    expect(totalVendorDebt(b)).toBe(4_000_000);
   });
 });

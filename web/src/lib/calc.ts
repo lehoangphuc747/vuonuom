@@ -10,7 +10,8 @@ export interface OrderLike {
   items: { varietyId: number; qty: number; price: number; unit?: string }[];
   payments: { date: string; amount: number }[];
 }
-export interface ExpenseLike { category: Category; date: string; total: number; payments: { amount: number }[] }
+export interface ExpenseLike { category: Category; date: string; total: number; vendorId?: number | null; payments: { amount: number }[] }
+export interface VendorPaymentLike { vendorId: number; amount: number }
 export interface Period { from: string; to: string }
 
 export const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
@@ -97,7 +98,19 @@ export const expenseDue = (e: ExpenseLike) => e.total - sum(e.payments.map((p) =
 
 const inPeriod = (d: string, p: Period) => d >= p.from && d <= p.to;
 
-export function periodReport(p: Period, orders: OrderLike[], expenses: ExpenseLike[]) {
+/** Số dư từng vườn: dương là còn nợ, âm là đã trả dư. */
+export function vendorBalances(expenses: ExpenseLike[], vendorPayments: VendorPaymentLike[]) {
+  const m = new Map<number, number>();
+  const add = (id: number, n: number) => m.set(id, (m.get(id) ?? 0) + n);
+  for (const e of expenses) if (e.category === 'purchase') add(e.vendorId ?? 0, expenseDue(e));
+  for (const x of vendorPayments) add(x.vendorId, -x.amount);
+  return m;
+}
+
+// Tiền dư ở vườn này không bù được nợ vườn khác.
+export const totalVendorDebt = (balances: Map<number, number>) => sum([...balances.values()].filter((n) => n > 0));
+
+export function periodReport(p: Period, orders: OrderLike[], expenses: ExpenseLike[], vendorPayments: VendorPaymentLike[] = []) {
   const sales = sum(
     orders.filter((o) => o.status === 'delivered' && inPeriod(o.deliveryDate, p)).map((o) => orderTotals(o).payable),
   );
@@ -116,7 +129,7 @@ export function periodReport(p: Period, orders: OrderLike[], expenses: ExpenseLi
     profit: sales - expenseTotal,
     customerDebt: customerDebt(orders),
     payables: sum(expenses.map(expenseDue)),
-    vendorDebt: sum(expenses.filter((e) => e.category === 'purchase').map(expenseDue)),
+    vendorDebt: totalVendorDebt(vendorBalances(expenses, vendorPayments)),
   };
 }
 

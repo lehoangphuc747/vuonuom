@@ -3,7 +3,7 @@ import Layout from '../../layouts/Layout.astro';
 import { db } from '../../lib/db';
 import * as s from '../../db/schema';
 import { loadExpenses } from '../../lib/queries';
-import { expenseDue, sum } from '../../lib/calc';
+import { totalVendorDebt, vendorBalances } from '../../lib/calc';
 import { findVendor } from '../../lib/vendors';
 import { vnd } from '../../lib/format';
 
@@ -21,13 +21,13 @@ if (Astro.request.method === 'POST') {
   }
 }
 const q = (Astro.url.searchParams.get('q') ?? '').trim().toLowerCase();
-const [vendors, expenses] = await Promise.all([d.select().from(s.vendors), loadExpenses(d)]);
-const purchases = expenses.filter((e) => e.category === 'purchase');
+const [vendors, expenses, vendorPayments] = await Promise.all([d.select().from(s.vendors), loadExpenses(d), d.select().from(s.vendorPayments)]);
+const balances = vendorBalances(expenses, vendorPayments);
 const list = vendors
-  .map((v) => ({ ...v, debt: sum(purchases.filter((e) => e.vendorId === v.id).map(expenseDue)) }))
+  .map((v) => ({ ...v, debt: balances.get(v.id) ?? 0 }))
   .filter((v) => !q || v.name.toLowerCase().includes(q) || v.phone.includes(q))
   .sort((a, b) => b.debt - a.debt || a.name.localeCompare(b.name, 'vi'));
-const total = sum(list.map((v) => v.debt));
+const total = totalVendorDebt(new Map(list.map((v) => [v.id, v.debt])));
 ---
 <Layout title="Danh sách vườn" back={false}>
   <div class="flex flex-col gap-2">
@@ -58,7 +58,7 @@ const total = sum(list.map((v) => v.debt));
           {list.map((v) => (
             <tr data-href={`/vuon/${v.id}`}>
               <td class="font-bold">{v.name}</td><td>{v.phone}</td><td>{v.address}</td>
-              <td class:list={['text-right tabular-nums', v.debt > 0 && 'font-bold text-red']}>{vnd(v.debt)}</td>
+              <td class:list={['text-right tabular-nums', v.debt > 0 && 'font-bold text-red']}>{v.debt < 0 ? `Dư ${vnd(-v.debt)}` : vnd(v.debt)}</td>
             </tr>
           ))}
           {list.length === 0 && <tr><td colspan="4" class="text-label2">Chưa có vườn.</td></tr>}

@@ -8,7 +8,7 @@ import { and, asc, eq, sql } from 'drizzle-orm';
 import { loadExpenses } from '../lib/queries';
 import { setPaid } from '../lib/expenses';
 import { vendorIdByName } from '../lib/vendors';
-import { expenseDue, sum } from '../lib/calc';
+import { expenseDue, vendorBalances } from '../lib/calc';
 import { today, toInt, toQty, vnd } from '../lib/format';
 
 const d = db();
@@ -67,17 +67,19 @@ if (Astro.request.method === 'POST') {
   }
 }
 
-const [list, vendors, varieties] = await Promise.all([
+const [list, vendors, varieties, vendorPayments] = await Promise.all([
   purchases(),
   d.select().from(s.vendors),
   d.select().from(s.varieties).where(eq(s.varieties.active, true)).orderBy(asc(s.varieties.name)),
+  d.select().from(s.vendorPayments),
 ]);
 const plants = varieties.filter((v) => v.unit.trim().toLowerCase() === 'thiên');
 const vname = new Map(vendors.map((v) => [v.id, v.name]));
+const balances = vendorBalances(list, vendorPayments);
 const owing = vendors
-  .map((v) => ({ id: v.id, name: v.name, due: sum(list.filter((e) => e.vendorId === v.id).map(expenseDue)) }))
+  .map((v) => ({ id: v.id, name: v.name, due: balances.get(v.id) ?? 0 }))
   .filter((v) => v.due > 0).sort((a, b) => b.due - a.due);
-const totalDue = sum(owing.map((v) => v.due));
+const totalDue = owing.reduce((a, v) => a + v.due, 0);
 const rows = [...list].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
 ---
 <Layout title="Lấy giống vườn khác" back={false}>

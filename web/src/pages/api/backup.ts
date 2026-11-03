@@ -4,10 +4,10 @@ import { env } from 'cloudflare:workers';
 // Thứ tự cha → con: nhập theo thứ tự này, xóa theo thứ tự ngược lại (khóa ngoại).
 export const TABLES = [
   'settings', 'varieties', 'customers', 'orders', 'order_items', 'payments',
-  'stock_moves', 'expenses', 'expense_payments', 'family_ledger', 'vendors',
+  'stock_moves', 'expenses', 'expense_payments', 'family_ledger', 'vendors', 'vendor_payments',
 ] as const;
 // File sao lưu cũ chưa có các bảng này.
-const OPTIONAL: readonly string[] = ['vendors'];
+const OPTIONAL: readonly string[] = ['vendors', 'vendor_payments'];
 
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json; charset=utf-8' } });
