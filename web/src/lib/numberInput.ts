@@ -1,6 +1,6 @@
 // Định dạng số khi gõ — MỘT bộ xử lý dùng chung cho cả app (không để mỗi trang tự làm, tránh chồng chéo).
 // - input.money: tiền, chấm hàng nghìn (1.000.000).
-// - input[inputmode=decimal]: số lượng, chấm hàng nghìn + phẩy thập phân; "." hoặc "," gõ vào đều là dấu thập phân; giữ "-" đứng đầu.
+// - input[inputmode=decimal]: số lượng, chấm hàng nghìn + phẩy thập phân, tối đa 2 số lẻ; "." hoặc "," gõ vào đều là dấu thập phân; giữ "-" đứng đầu.
 // Đang gõ bằng bộ gõ (Unikey/OpenKey/IME) thì KHÔNG sửa giá trị giữa chừng, chỉ định dạng khi gõ xong, nếu không ký tự bị chèn lặp.
 const thousands = (s: string) => s.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 
@@ -19,7 +19,7 @@ function formatDecimal(t: HTMLInputElement, data: string) {
   else if (data.length > 1 && data.includes('.') && !/^-?\d{1,3}(\.\d{3})+$/.test(v)) v = v.replace(/\./g, ',');
   const neg = /^\s*-/.test(v) ? '-' : '';
   const [ip, ...rest] = v.replace(/\./g, '').replace(/[^\d,]/g, '').split(',');
-  t.value = neg + thousands(ip.replace(/^0+(?=\d)/, '')) + (rest.length ? ',' + rest.join('') : '');
+  t.value = neg + thousands(ip.replace(/^0+(?=\d)/, '')) + (rest.length ? ',' + rest.join('').slice(0, 2) : '');
   const p = Math.max(0, t.value.length - fromEnd);
   t.setSelectionRange(p, p);
 }

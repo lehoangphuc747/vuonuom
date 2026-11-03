@@ -5,7 +5,7 @@ import { db } from '../lib/db';
 import * as s from '../db/schema';
 import { loadFormData } from '../lib/queries';
 import { isPlantItem, orderTotals, stockByVariety, sum } from '../lib/calc';
-import { dmy, vnd, today } from '../lib/format';
+import { dmy, fmtQty, vnd, today } from '../lib/format';
 
 const d = db();
 const p = Astro.url.searchParams;
@@ -63,14 +63,14 @@ for (const f of flat) {
   <div class="flex flex-col gap-2 desk:h-full desk:min-h-0">
     {ok && <div class="ok shrink-0">Đã lưu.</div>}
 
-    <div class="flex shrink-0 gap-2">
-      <a href="/" data-astro-prefetch="tap" class="btn btn-yellow min-h-14 shrink-0 whitespace-nowrap px-3 text-sm sm:text-base print:hidden">← Quay lại</a>
+    <div class="flex shrink-0 gap-1 sm:gap-2">
+      <a href="/" data-astro-prefetch="tap" class="btn btn-yellow min-h-14 shrink-0 whitespace-nowrap px-1.5 text-sm sm:px-3 sm:text-base print:hidden">← Quay lại</a>
       <a href={`/tim-kiem?loai=don-hang&from=${from}&to=${to}${q ? `&q=${encodeURIComponent(q)}` : ''}`}
-         class:list={['btn min-h-14 flex-1 whitespace-nowrap text-base sm:text-xl btn-green', loai === 'don-hang' && 'border-2 border-black']}>Đơn hàng</a>
+         class:list={['btn min-h-14 min-w-0 flex-1 whitespace-nowrap max-sm:px-1 text-sm sm:text-xl btn-green', loai === 'don-hang' && 'border-2 border-black']}>Đơn hàng</a>
       <a href={`/tim-kiem?loai=dat-truoc&from=${from}&to=${to}${q ? `&q=${encodeURIComponent(q)}` : ''}`}
-         class:list={['btn min-h-14 flex-1 whitespace-nowrap text-base sm:text-xl btn-cyan', isPre && 'border-2 border-black']}>Đặt trước</a>
+         class:list={['btn min-h-14 min-w-0 flex-1 whitespace-nowrap max-sm:px-1 text-sm sm:text-xl btn-cyan', isPre && 'border-2 border-black']}>Đặt trước</a>
       <a href={`/tim-kiem?loai=da-huy&from=${from}&to=${to}${q ? `&q=${encodeURIComponent(q)}` : ''}`}
-         class:list={['btn min-h-14 flex-1 whitespace-nowrap text-base sm:text-xl btn-pink', isCancelled && 'border-2 border-black']}>Đã hủy</a>
+         class:list={['btn min-h-14 min-w-0 flex-1 whitespace-nowrap max-sm:px-1 text-sm sm:text-xl btn-pink', isCancelled && 'border-2 border-black']}>Đã hủy</a>
     </div>
 
     <form method="get" class="card shrink-0 grid gap-2 md:grid-cols-[13.5rem_13.5rem_1fr_auto_auto] md:items-end">
@@ -90,16 +90,16 @@ for (const f of flat) {
       {isPre ? (
         <>
           <div><div class="text-base font-bold">Tổng cọc nhận</div><input class="input" readonly value={vnd(totPaid)} /></div>
-          <div><div class="text-base font-bold">Tồn kho cây (Thiên)</div><input class="input" readonly value={String(onHand)} /></div>
-          <div><div class="text-base font-bold">Tổng đặt trước</div><input class="input" readonly value={String(totQty)} /></div>
-          <div><div class="text-base font-bold">Còn lại sau khi đặt trước</div><input class:list={['input', onHand - totQty < 0 && 'text-red']} readonly value={String(onHand - totQty)} /></div>
+          <div><div class="text-base font-bold">Tồn kho cây (Thiên)</div><input class="input" readonly value={fmtQty(onHand)} /></div>
+          <div><div class="text-base font-bold">Tổng đặt trước</div><input class="input" readonly value={fmtQty(totQty)} /></div>
+          <div><div class="text-base font-bold">Còn lại sau khi đặt trước</div><input class:list={['input', onHand - totQty < 0 && 'text-red']} readonly value={fmtQty(onHand - totQty)} /></div>
         </>
       ) : (
         <>
           <div><div class="text-base font-bold">Tổng tiền</div><input class="input" readonly value={vnd(totPayable)} /></div>
           <div><div class="text-base font-bold">Đã thanh toán</div><input class="input" readonly value={vnd(totPaid)} /></div>
           <div><div class="text-base font-bold">Còn lại</div><input class:list={['input', totDue > 0 && 'text-red']} readonly value={vnd(totDue)} /></div>
-          <div><div class="text-base font-bold">Số lượng Thiên đã đặt</div><input class="input" readonly value={String(totQty)} /></div>
+          <div><div class="text-base font-bold">Số lượng Thiên đã đặt</div><input class="input" readonly value={fmtQty(totQty)} /></div>
         </>
       )}
     </div>

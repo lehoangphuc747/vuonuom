@@ -19,7 +19,10 @@ describe('format', () => {
     expect(toQty('1.500')).toBe(1500);
     expect(toQty('1.500,5')).toBe(1500.5);
     expect(toQty('0.5')).toBe(0.5);
+    expect(toQty('1.25')).toBe(1.25);
+    expect(toQty('3,159')).toBe(3.16);
     expect(fmtQty(1500.5)).toBe('1.500,5');
+    expect(fmtQty('3.15')).toBe('3,15');
     expect(fmtQty(800)).toBe('800');
     expect(fmtQty(343.20000000000005)).toBe('343,2');
     expect(toQty('-1.500')).toBe(-1500);

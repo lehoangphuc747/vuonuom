@@ -7,7 +7,7 @@ import { asc, eq, sql } from 'drizzle-orm';
 import { loadExpenses, loadOrders } from '../../lib/queries';
 import { setPaid, isPaid, thienFromVi, syncPaid } from '../../lib/expenses';
 import { stockByVariety, sum } from '../../lib/calc';
-import { dmy, today, toInt, toQty, vnd } from '../../lib/format';
+import { dmy, fmtQty, today, toInt, toQty, vnd } from '../../lib/format';
 
 const d = db();
 const p = Astro.url.searchParams;
@@ -145,7 +145,7 @@ const rowsData = [
 
     <div class="card shrink-0 grid grid-cols-2 gap-2 sm:grid-cols-3">
       <div><div class="text-base font-bold">Tổng tiền công cắm vỉ</div><input class="input" readonly value={`${vnd(totMoney)} VNĐ`} /></div>
-      <div><div class="text-base font-bold">Tổng cây tồn kho (Thiên)</div><input class="input" readonly value={String(onHand)} /></div>
+      <div><div class="text-base font-bold">Tổng cây tồn kho (Thiên)</div><input class="input" readonly value={fmtQty(onHand)} /></div>
       <div class="col-span-2 sm:col-span-1"><div class="text-base font-bold">Tổng số lượng cây đã cắm (Thiên)</div><input class="input" readonly value={String(Math.round(totThien * 100) / 100)} /></div>
     </div>
 
