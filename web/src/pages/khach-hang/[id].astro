@@ -118,7 +118,7 @@ const running = new Map<number, number>();
     )}
 
     <section class="card">
-      <h2 class="mb-2 text-lg font-bold">Lịch sử đơn</h2>
+      <div class="mb-2 flex items-center justify-between gap-2"><h2 class="text-lg font-bold">Lịch sử đơn</h2><a class="btn btn-green" href={`/khach-hang/${id}/lich-su`}>Xuất Excel / PDF</a></div>
       <div class="overflow-x-auto">
       <table class="tbl">
         <thead><tr><th>#</th><th>Ngày giao</th><th>Trạng thái</th><th>Hàng</th><th class="text-right">Phải trả</th><th class="text-right">Còn nợ</th></tr></thead>

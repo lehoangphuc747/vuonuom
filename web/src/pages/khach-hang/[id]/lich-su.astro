@@ -1,0 +1,126 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import { db } from '../../../lib/db';
+import * as s from '../../../db/schema';
+import { eq } from 'drizzle-orm';
+import { loadOrders } from '../../../lib/queries';
+import { customerDebt, orderTotals, sum } from '../../../lib/calc';
+import { dmy, fmtQty, today, toInt, vnd } from '../../../lib/format';
+
+const d = db();
+const id = toInt(Astro.params.id);
+const [c] = await d.select().from(s.customers).where(eq(s.customers.id, id));
+if (!c) return new Response('Không tìm thấy khách hàng', { status: 404 });
+
+const vname = new Map((await d.select().from(s.varieties)).map((v) => [v.id, v.name]));
+const orders = (await loadOrders(d)).filter((o) => o.customerId === id)
+  .sort((a, b) => a.deliveryDate.localeCompare(b.deliveryDate) || a.id - b.id);
+const STATUS = { preorder: 'Đặt trước', delivered: 'Đã giao', cancelled: 'Đã hủy' } as const;
+
+// Mỗi sản phẩm một hàng; tiền của đơn chỉ ghi ở hàng đầu, đơn hủy không tính tiền.
+const rows = orders.flatMap((o) => {
+  const t = orderTotals(o);
+  const items = o.items.length ? o.items : [null];
+  return items.map((it, i) => ({
+    o, it, first: i === 0,
+    payable: o.status === 'cancelled' ? 0 : t.payable,
+    paid: o.status === 'cancelled' ? 0 : t.paid,
+    due: o.status === 'delivered' ? t.due : 0,
+  }));
+});
+const live = orders.filter((o) => o.status !== 'cancelled').map((o) => orderTotals(o));
+const totPayable = sum(live.map((t) => t.payable));
+const totPaid = sum(live.map((t) => t.paid));
+const debt = customerDebt(orders, id);
+
+const json = (x: unknown) => JSON.stringify(x).replace(/</g, '\\u003c');
+const sheet: (string | number)[][] = [
+  ['Khách hàng', c.name], ['Số điện thoại', c.phone], ['Địa chỉ', c.address], [],
+  ['Mã đơn', 'Ngày giao', 'Trạng thái', 'Loại giống', 'Số lượng', 'ĐVT', 'Đơn giá', 'Thành tiền', 'Phải trả', 'Đã trả', 'Còn nợ', 'Ghi chú'],
+  ...rows.map((r) => [
+    r.first ? r.o.id : '', r.first ? dmy(r.o.deliveryDate) : '', r.first ? STATUS[r.o.status] : '',
+    r.it ? vname.get(r.it.varietyId) ?? '' : '', r.it?.qty ?? '', r.it?.unit ?? '', r.it?.price ?? '',
+    r.it ? Math.round(r.it.qty * r.it.price) : '',
+    r.first ? r.payable : '', r.first ? r.paid : '', r.first ? r.due : '', r.first ? r.o.note : '',
+  ]),
+  ['Tổng', '', '', '', '', '', '', '', totPayable, totPaid, debt, ''],
+];
+const fileName = `LichSuDon_${c.name.replace(/[\\/:*?"<>|\s]+/g, '-')}_${today()}`;
+---
+<Layout title={`Lịch sử đơn · ${c.name}`} back={false}>
+  <style is:global>
+    @media print {
+      @page { size: A4 landscape; margin: 8mm; }
+      html, body { background: #fff !important; }
+    }
+  </style>
+  <div class="flex flex-col gap-2">
+    <section class="card print:border-0 print:p-0 print:shadow-none">
+      <h1 class="text-xl font-bold">Lịch sử đơn hàng: {c.name}</h1>
+      <p>{[c.phone, c.address].filter(Boolean).join(' · ')}</p>
+      <p class="text-sm text-label2">Xuất ngày {dmy(today())}</p>
+    </section>
+
+    <div class="overflow-x-auto rounded-xl border border-xl-line bg-white print:overflow-visible">
+      <table class="tbl">
+        <thead><tr>
+          <th>Mã</th><th>Ngày giao</th><th>Trạng thái</th><th>Loại giống</th><th class="text-right">SL</th><th>ĐVT</th>
+          <th class="text-right">Đơn giá</th><th class="text-right">Thành tiền</th><th class="text-right">Phải trả</th>
+          <th class="text-right">Đã trả</th><th class="text-right">Còn nợ</th><th>Ghi chú</th>
+        </tr></thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr class:list={[r.o.status === 'cancelled' && 'text-label2']}>
+              <td>{r.first ? r.o.id : ''}</td>
+              <td>{r.first ? dmy(r.o.deliveryDate) : ''}</td>
+              <td>{r.first ? STATUS[r.o.status] : ''}</td>
+              <td>{r.it ? vname.get(r.it.varietyId) ?? '?' : ''}</td>
+              <td class="text-right tabular-nums">{r.it ? fmtQty(r.it.qty) : ''}</td>
+              <td>{r.it?.unit ?? ''}</td>
+              <td class="text-right tabular-nums">{r.it ? vnd(r.it.price) : ''}</td>
+              <td class="text-right tabular-nums">{r.it ? vnd(Math.round(r.it.qty * r.it.price)) : ''}</td>
+              <td class="text-right font-bold tabular-nums">{r.first ? vnd(r.payable) : ''}</td>
+              <td class="text-right tabular-nums">{r.first ? vnd(r.paid) : ''}</td>
+              <td class="text-right tabular-nums">{r.first ? vnd(r.due) : ''}</td>
+              <td>{r.first ? r.o.note : ''}</td>
+            </tr>
+          ))}
+          {rows.length === 0 && <tr><td colspan="12" class="text-label2">Chưa có đơn.</td></tr>}
+          {rows.length > 0 && (
+            <tr class="font-bold">
+              <td colspan="8">Tổng (không tính đơn hủy)</td>
+              <td class="text-right tabular-nums">{vnd(totPayable)}</td>
+              <td class="text-right tabular-nums">{vnd(totPaid)}</td>
+              <td class="text-right tabular-nums">{vnd(debt)}</td>
+              <td></td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="flex flex-wrap justify-end gap-2 print:hidden">
+      <a class="btn btn-yellow" href={`/khach-hang/${id}`}>Quay lại</a>
+      <button type="button" id="export" class="btn btn-green" data-file={fileName}>Xuất Excel</button>
+      <button type="button" id="pdf" class="btn btn-cyan" data-file={fileName}>Lưu PDF</button>
+    </div>
+  </div>
+
+  <script type="application/json" id="rows-data" set:html={json(sheet)} />
+  <script is:inline defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script>
+    const exp = document.querySelector('#export') as HTMLElement;
+    exp.addEventListener('click', () => {
+      const XLSX = (window as any).XLSX;
+      const rows = JSON.parse(document.querySelector('#rows-data')!.textContent!);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'LichSuDon');
+      XLSX.writeFile(wb, `${exp.dataset.file}.xlsx`);
+    });
+    document.querySelector('#pdf')!.addEventListener('click', (e) => {
+      // Trình duyệt lấy tên file PDF từ tiêu đề trang.
+      document.title = (e.currentTarget as HTMLElement).dataset.file!;
+      print();
+    });
+  </script>
+</Layout>
