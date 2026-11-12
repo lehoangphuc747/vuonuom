@@ -154,6 +154,12 @@ export function monthlyFlow(p: Period, orders: OrderLike[], expenses: ExpenseLik
   const idx = new Map(months.map((m, i) => [m, i]));
   const cashIn = months.map(() => 0);
   const expense = months.map(() => 0);
+  // Bán được theo ngày giao (giống `periodReport().sales`), để tính lời/lỗ từng tháng.
+  const sales = months.map(() => 0);
+  for (const o of orders) {
+    const i = idx.get(o.deliveryDate.slice(0, 7));
+    if (o.status === 'delivered' && i !== undefined && inPeriod(o.deliveryDate, p)) sales[i] += orderTotals(o).payable;
+  }
   for (const o of orders)
     for (const x of o.status === 'cancelled' ? [] : o.payments) {
       const i = idx.get(x.date.slice(0, 7));
@@ -163,7 +169,7 @@ export function monthlyFlow(p: Period, orders: OrderLike[], expenses: ExpenseLik
     const i = idx.get(e.date.slice(0, 7));
     if (i !== undefined && inPeriod(e.date, p)) expense[i] += e.total;
   }
-  return { months, cashIn, expense };
+  return { months, cashIn, expense, sales };
 }
 
 export function familyBalance(entries: { kind: 'lend' | 'collect' | 'repay'; amount: number }[]) {

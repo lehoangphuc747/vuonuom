@@ -4,7 +4,7 @@ import DateInput from '../components/DateInput.astro';
 import { db } from '../lib/db';
 import * as s from '../db/schema';
 import { loadOrders, loadExpenses } from '../lib/queries';
-import { periodReport, stockByVariety, allCustomerDebt, customerTotalDebt, monthlyFlow, sum } from '../lib/calc';
+import { periodReport, stockByVariety, allCustomerDebt, customerTotalDebt, monthlyFlow, orderTotals, sum } from '../lib/calc';
 import { dmy, today, vnd } from '../lib/format';
 
 const d0 = today();
@@ -42,11 +42,20 @@ const debtors = customers
   .sort((a, b) => b.debt - a.debt)
   .slice(0, 10);
 
+// Lời/lỗ = bán được (đơn đã giao trong kỳ) − mọi khoản chi trong kỳ, kể cả phần chưa thu/chưa trả.
+const plRows: [string, number][] = [
+  ['Cắm vỉ', cat.labor], ['Dọn vỉ', cat.contractor], ['Vật tư', cat.supply], ['Lấy giống vườn khác', cat.purchase], ['Chi khác', cat.other],
+];
+// Phần bán được trong kỳ mà khách chưa trả: lời trên giấy, chưa thành tiền.
+const unpaidSales = sum(orders.filter((o) => o.status === 'delivered' && o.deliveryDate >= from && o.deliveryDate <= to)
+  .map((o) => Math.max(orderTotals(o).due, 0)));
+const plMonths = flow.months.map((m, i) => ({ m: `${m.slice(5)}/${m.slice(0, 4)}`, sales: flow.sales[i], expense: flow.expense[i], profit: flow.sales[i] - flow.expense[i] }));
+
 // Thẻ chỉ số lớn (nhìn là hiểu); màu theo slot categorical: xanh = thu, cam = chi.
 const kpis = [
   { label: 'Tiền thu về', value: r.cashIn, bg: 'bg-[#c6efa0]' },
   { label: 'Tổng chi phí', value: r.expenseTotal, bg: 'bg-[#ffd3b0]' },
-  { label: 'Lợi nhuận', value: r.profit, bg: 'bg-[#a8eadf]' },
+  { label: r.profit >= 0 ? 'Lời' : 'Lỗ', value: r.profit, bg: r.profit >= 0 ? 'bg-[#a8eadf]' : 'bg-[#fdecea]' },
   { label: 'Khách còn nợ', value: debt, bg: 'bg-[#fbe0e4]' },
 ];
 // Bảng chi tiết và file Excel giữ đủ các chỉ số như trước.
@@ -60,7 +69,7 @@ const metrics: [string, number][] = [
   ['Còn nợ vườn', r.vendorDebt],
   ['Tổng doanh thu', r.cashIn],
   ['Khách còn nợ', debt],
-  ['Tổng lợi nhuận', r.profit],
+  ['Lời / lỗ', r.profit],
 ];
 const json = (x: unknown) => JSON.stringify(x).replace(/</g, '\\u003c');
 const chartData = {
@@ -118,6 +127,43 @@ const rowsData: (string | number)[][] = [
         <div class="mt-1 text-xl font-bold tabular-nums sm:text-2xl">{vnd(k.value)} <span class="text-sm font-normal text-label">VNĐ</span></div>
       </div>
     ))}
+  </div>
+
+  <div class="mt-4 grid gap-4 lg:grid-cols-2">
+    <section class="card">
+      <h2 class="mb-1 text-lg font-bold">Lời hay lỗ ({dmy(from)} – {dmy(to)})</h2>
+      <div class:list={['mb-3 text-2xl font-bold tabular-nums', r.profit >= 0 ? 'text-green' : 'text-red']}>
+        {r.profit >= 0 ? 'Đang lời' : 'Đang lỗ'} {vnd(Math.abs(r.profit))} đ
+      </div>
+      <div class="divide-y divide-xl-line">
+        <div class="flex justify-between gap-2 py-1.5 font-bold"><span>Bán được (đơn đã giao)</span><span class="tabular-nums">+{vnd(r.sales)}</span></div>
+        {plRows.filter(([, v]) => v).map(([k, v]) => (
+          <div class="flex justify-between gap-2 py-1.5"><span>Trừ {k.toLowerCase()}</span><span class="tabular-nums text-red">−{vnd(v)}</span></div>
+        ))}
+        <div class:list={['flex justify-between gap-2 py-1.5 text-lg font-bold', r.profit >= 0 ? 'text-green' : 'text-red']}><span>= {r.profit >= 0 ? 'Lời' : 'Lỗ'}</span><span class="tabular-nums">{vnd(r.profit)}</span></div>
+      </div>
+      <p class="mt-3 text-sm text-label2">
+        Tính theo hàng đã giao, không phải tiền đã thu.
+        {unpaidSales > 0 && <> Trong số bán được, khách còn nợ <b class="text-label">{vnd(unpaidSales)} đ</b> chưa trả.</>}
+        {' '}Tiền thật đã về trong kỳ: thu {vnd(r.cashIn)} − chi {vnd(r.expenseTotal)} = <b class="text-label">{vnd(r.cashIn - r.expenseTotal)} đ</b>.
+      </p>
+    </section>
+    <section class="card">
+      <h2 class="mb-2 text-lg font-bold">Lời/lỗ từng tháng</h2>
+      <table class="tbl">
+        <thead><tr><th>Tháng</th><th class="text-right">Bán được</th><th class="text-right">Chi</th><th class="text-right">Lời/lỗ</th></tr></thead>
+        <tbody>
+          {plMonths.map((x) => (
+            <tr>
+              <td>{x.m}</td>
+              <td class="text-right tabular-nums">{vnd(x.sales)}</td>
+              <td class="text-right tabular-nums">{vnd(x.expense)}</td>
+              <td class:list={['text-right font-bold tabular-nums', x.profit >= 0 ? 'text-green' : 'text-red']}>{vnd(x.profit)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
   </div>
 
   <div class="mt-4 grid gap-4 lg:grid-cols-3">

@@ -199,10 +199,12 @@ describe('monthlyFlow', () => {
     const orders = [
       o({ id: 1, payments: [{ date: '2026-01-31', amount: 100 }, { date: '2026-02-10', amount: 50 }] }),
       o({ id: 2, status: 'cancelled', payments: [{ date: '2026-02-11', amount: 999 }] }),
+      o({ id: 3, deliveryDate: '2026-02-05', items: [{ varietyId: 1, qty: 2, price: 40 }] }),
+      o({ id: 4, status: 'preorder', deliveryDate: '2026-02-06', items: [{ varietyId: 1, qty: 1, price: 500 }] }),
     ];
     const expenses = [{ category: 'labor' as const, date: '2026-02-20', total: 30, payments: [] }];
     const r = monthlyFlow({ from: '2026-01-31', to: '2026-03-01' }, orders, expenses);
-    expect(r).toEqual({ months: ['2026-01', '2026-02', '2026-03'], cashIn: [100, 50, 0], expense: [0, 30, 0] });
+    expect(r).toEqual({ months: ['2026-01', '2026-02', '2026-03'], cashIn: [100, 50, 0], expense: [0, 30, 0], sales: [0, 80, 0] });
   });
 });
 
