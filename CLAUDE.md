@@ -20,6 +20,11 @@ Chạy trong `web/`. Máy này không có `npm`/`npx` trong PATH, gọi thẳng 
 
 ## Quy định nghiệp vụ
 - **Cắm vỉ**: 5 vỉ = 1 thiên. Số thiên không nhập tay, luôn tính từ số vỉ (`thienFromVi` trong `web/src/lib/expenses.ts`). Hiện chỉ có giống Makoto.
+- **Cây mô mẹ**: nhập chung trong phiếu cắm vỉ; tiền công tính trên tổng số vỉ, tồn kho chỉ cộng phần cây bán. Không có cột riêng: số vỉ mô mẹ suy ra từ tổng vỉ và số thiên trong `stock_moves` (`motherVi`).
+- **Đợt chờ xuất**: cắm vỉ đủ 14 ngày mới xuất được (`DAYS_TO_READY`, `waitingBatches` trong `web/src/lib/calc.ts`). Cột "Có thể bán" và lúc lên đơn chưa trừ cây đang chờ.
+- **Lấy giống vườn khác** (`/lay-giong`): cộng tồn, ghi nợ vườn, trừ vào lời của kỳ; không nhập vào hóa đơn. Tồn chỉ có một số chung mỗi giống, không tách hàng nhà và hàng mua vì đơn không ghi nguồn; lời tính theo tháng, không theo đơn.
+- **Lời/lỗ** (`periodReport().profit`): tiền khách đã trả trong kỳ (thanh toán đơn + trả nợ cũ trong sổ riêng) trừ mọi khoản chi trong kỳ. Đơn khách còn nợ chưa tính lời.
+- **Số lượng**: tối đa 2 số lẻ, dấu phẩy thập phân kiểu Việt Nam (`toQty`, `fmtQty`). Tồn chỉ tính dòng có đơn vị Thiên (`isPlantItem`).
 - Trạng thái thanh toán của khoản chi: "Đã thanh toán" khi tổng `expense_payments` đủ `total` (`isPaid`/`setPaid`).
 
 ## Quy ước

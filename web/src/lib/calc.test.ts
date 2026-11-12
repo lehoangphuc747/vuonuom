@@ -90,7 +90,7 @@ describe('stockByVariety', () => {
 describe('lấy giống vườn khác', () => {
   it('đơn 150 thiên: lời = bán − tiền giống, còn nợ vườn đến khi trả', () => {
     const p = { from: '2026-11-01', to: '2026-11-30' };
-    const sale = o({ id: 1, deliveryDate: '2026-11-03', discount: 0, items: [{ varietyId: 1, qty: 150, price: 200_000, unit: 'Thiên' }] });
+    const sale = o({ id: 1, deliveryDate: '2026-11-03', discount: 0, items: [{ varietyId: 1, qty: 150, price: 200_000, unit: 'Thiên' }], payments: [{ date: '2026-11-03', amount: 30_000_000 }] });
     const buy = { category: 'purchase' as const, date: '2026-11-03', total: 19_800_000, payments: [{ amount: 5_000_000 }] };
     const r = periodReport(p, [sale], [buy]);
     expect(r.sales).toBe(30_000_000);
@@ -100,6 +100,16 @@ describe('lấy giống vườn khác', () => {
 });
 
 describe('periodReport', () => {
+  it('lời chỉ tính tiền đã thu (cả khách trả nợ cũ), không tính đơn còn nợ', () => {
+    const p = { from: '2026-11-01', to: '2026-11-30' };
+    const owed = o({ id: 1, deliveryDate: '2026-11-02', items: [{ varietyId: 1, qty: 1, price: 50_000 }] });
+    const ledger = [{ date: '2026-11-12', kind: 'repay' as const, amount: 24_000 }, { date: '2026-10-28', kind: 'lend' as const, amount: 361_000 }];
+    const r = periodReport(p, [owed], [{ category: 'supply', date: '2026-11-05', total: 4_000, payments: [] }], [], ledger);
+    expect(r.sales).toBe(50_000);
+    expect(r.debtCollected).toBe(24_000);
+    expect(r.profit).toBe(20_000);
+  });
+
   it('không cộng trùng doanh thu', () => {
     const orders = [
       o({ id: 1, deliveryDate: '2026-03-10', discount: 1_000, items: [{ varietyId: 1, qty: 1, price: 10_000 }],
@@ -117,7 +127,8 @@ describe('periodReport', () => {
     expect(r.cashIn).toBe(7_000);
     expect(r.expenseByCategory).toEqual({ supply: 3_000, labor: 1_000, contractor: 0, other: 0, purchase: 0 });
     expect(r.expenseTotal).toBe(4_000);
-    expect(r.profit).toBe(5_000);
+    // Lời theo tiền đã thu: 7.000 − 4.000; phần khách còn nợ không tính.
+    expect(r.profit).toBe(3_000);
     expect(r.customerDebt).toBe(0);
     expect(r.payables).toBe(3_000);
   });
@@ -199,12 +210,11 @@ describe('monthlyFlow', () => {
     const orders = [
       o({ id: 1, payments: [{ date: '2026-01-31', amount: 100 }, { date: '2026-02-10', amount: 50 }] }),
       o({ id: 2, status: 'cancelled', payments: [{ date: '2026-02-11', amount: 999 }] }),
-      o({ id: 3, deliveryDate: '2026-02-05', items: [{ varietyId: 1, qty: 2, price: 40 }] }),
-      o({ id: 4, status: 'preorder', deliveryDate: '2026-02-06', items: [{ varietyId: 1, qty: 1, price: 500 }] }),
     ];
     const expenses = [{ category: 'labor' as const, date: '2026-02-20', total: 30, payments: [] }];
-    const r = monthlyFlow({ from: '2026-01-31', to: '2026-03-01' }, orders, expenses);
-    expect(r).toEqual({ months: ['2026-01', '2026-02', '2026-03'], cashIn: [100, 50, 0], expense: [0, 30, 0], sales: [0, 80, 0] });
+    const ledger = [{ date: '2026-02-12', kind: 'repay' as const, amount: 7 }, { date: '2026-02-13', kind: 'lend' as const, amount: 900 }];
+    const r = monthlyFlow({ from: '2026-01-31', to: '2026-03-01' }, orders, expenses, ledger);
+    expect(r).toEqual({ months: ['2026-01', '2026-02', '2026-03'], cashIn: [100, 57, 0], expense: [0, 30, 0] });
   });
 });
 

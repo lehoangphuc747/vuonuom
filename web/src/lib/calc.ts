@@ -12,6 +12,7 @@ export interface OrderLike {
 }
 export interface ExpenseLike { category: Category; date: string; total: number; vendorId?: number | null; payments: { amount: number }[] }
 export interface VendorPaymentLike { vendorId: number; amount: number }
+export interface LedgerLike { date: string; kind: 'lend' | 'collect' | 'repay'; amount: number }
 export interface Period { from: string; to: string }
 
 export const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
@@ -110,7 +111,7 @@ export function vendorBalances(expenses: ExpenseLike[], vendorPayments: VendorPa
 // Tiền dư ở vườn này không bù được nợ vườn khác.
 export const totalVendorDebt = (balances: Map<number, number>) => sum([...balances.values()].filter((n) => n > 0));
 
-export function periodReport(p: Period, orders: OrderLike[], expenses: ExpenseLike[], vendorPayments: VendorPaymentLike[] = []) {
+export function periodReport(p: Period, orders: OrderLike[], expenses: ExpenseLike[], vendorPayments: VendorPaymentLike[] = [], ledger: LedgerLike[] = []) {
   const sales = sum(
     orders.filter((o) => o.status === 'delivered' && inPeriod(o.deliveryDate, p)).map((o) => orderTotals(o).payable),
   );
@@ -121,12 +122,15 @@ export function periodReport(p: Period, orders: OrderLike[], expenses: ExpenseLi
       .filter((x) => inPeriod(x.date, p))
       .map((x) => x.amount),
   );
+  // Khách trả nợ cũ (sổ ghi nợ riêng) cũng là tiền bán hàng thu về.
+  const debtCollected = sum(ledger.filter((l) => l.kind === 'repay' && inPeriod(l.date, p)).map((l) => l.amount));
   const expenseByCategory: Record<Category, number> = { supply: 0, labor: 0, contractor: 0, other: 0, purchase: 0 };
   for (const e of expenses) if (inPeriod(e.date, p)) expenseByCategory[e.category] += e.total;
   const expenseTotal = sum(Object.values(expenseByCategory));
   return {
-    sales, cashIn, expenseByCategory, expenseTotal,
-    profit: sales - expenseTotal,
+    sales, cashIn, debtCollected, expenseByCategory, expenseTotal,
+    // Lời tính trên tiền khách đã trả, không tính phần khách còn nợ.
+    profit: cashIn + debtCollected - expenseTotal,
     customerDebt: customerDebt(orders),
     payables: sum(expenses.map(expenseDue)),
     vendorDebt: totalVendorDebt(vendorBalances(expenses, vendorPayments)),
@@ -144,7 +148,7 @@ export function monthlySales(year: number, orders: OrderLike[]) {
 
 // Dòng tiền từng tháng trong kỳ: tiền thu theo ngày thanh toán, chi theo ngày chi.
 // Lọc theo ngày trong kỳ (không chỉ theo tháng) để tháng đầu/cuối lệch kỳ không bị cộng dư.
-export function monthlyFlow(p: Period, orders: OrderLike[], expenses: ExpenseLike[]) {
+export function monthlyFlow(p: Period, orders: OrderLike[], expenses: ExpenseLike[], ledger: LedgerLike[] = []) {
   const months: string[] = [];
   for (let m = p.from.slice(0, 7); m <= p.to.slice(0, 7); ) {
     months.push(m);
@@ -154,11 +158,9 @@ export function monthlyFlow(p: Period, orders: OrderLike[], expenses: ExpenseLik
   const idx = new Map(months.map((m, i) => [m, i]));
   const cashIn = months.map(() => 0);
   const expense = months.map(() => 0);
-  // Bán được theo ngày giao (giống `periodReport().sales`), để tính lời/lỗ từng tháng.
-  const sales = months.map(() => 0);
-  for (const o of orders) {
-    const i = idx.get(o.deliveryDate.slice(0, 7));
-    if (o.status === 'delivered' && i !== undefined && inPeriod(o.deliveryDate, p)) sales[i] += orderTotals(o).payable;
+  for (const l of ledger) {
+    const i = idx.get(l.date.slice(0, 7));
+    if (l.kind === 'repay' && i !== undefined && inPeriod(l.date, p)) cashIn[i] += l.amount;
   }
   for (const o of orders)
     for (const x of o.status === 'cancelled' ? [] : o.payments) {
@@ -169,7 +171,7 @@ export function monthlyFlow(p: Period, orders: OrderLike[], expenses: ExpenseLik
     const i = idx.get(e.date.slice(0, 7));
     if (i !== undefined && inPeriod(e.date, p)) expense[i] += e.total;
   }
-  return { months, cashIn, expense, sales };
+  return { months, cashIn, expense };
 }
 
 export function familyBalance(entries: { kind: 'lend' | 'collect' | 'repay'; amount: number }[]) {

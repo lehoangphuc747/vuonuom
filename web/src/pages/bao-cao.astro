@@ -29,31 +29,31 @@ const d = db();
 const [orders, expenses, ledger, moves, customers, vendorPayments] = await Promise.all([
   loadOrders(d), loadExpenses(d), d.select().from(s.familyLedger), d.select().from(s.stockMoves), d.select().from(s.customers), d.select().from(s.vendorPayments),
 ]);
-const r = periodReport({ from, to }, orders, expenses, vendorPayments);
+const r = periodReport({ from, to }, orders, expenses, vendorPayments, ledger);
 const onHand = sum([...stockByVariety(moves, orders).values()].map((x) => x.onHand));
 const cat = r.expenseByCategory;
 const vatTu = cat.supply + cat.other;
 const debt = allCustomerDebt(orders, ledger);
 const detail = expenses.filter((e) => e.date >= from && e.date <= to);
-const flow = monthlyFlow({ from, to }, orders, expenses);
+const flow = monthlyFlow({ from, to }, orders, expenses, ledger);
 const debtors = customers
   .map((c) => ({ name: c.name, debt: customerTotalDebt(orders, ledger, c.id) }))
   .filter((x) => x.debt > 0)
   .sort((a, b) => b.debt - a.debt)
   .slice(0, 10);
 
-// Lời/lỗ = bán được (đơn đã giao trong kỳ) − mọi khoản chi trong kỳ, kể cả phần chưa thu/chưa trả.
+// Lời/lỗ = tiền khách đã trả trong kỳ − mọi khoản chi trong kỳ; đơn khách còn nợ chưa tính.
 const plRows: [string, number][] = [
   ['Cắm vỉ', cat.labor], ['Dọn vỉ', cat.contractor], ['Vật tư', cat.supply], ['Lấy giống vườn khác', cat.purchase], ['Chi khác', cat.other],
 ];
-// Phần bán được trong kỳ mà khách chưa trả: lời trên giấy, chưa thành tiền.
+// Phần bán được trong kỳ mà khách chưa trả: chưa tính vào lời.
 const unpaidSales = sum(orders.filter((o) => o.status === 'delivered' && o.deliveryDate >= from && o.deliveryDate <= to)
   .map((o) => Math.max(orderTotals(o).due, 0)));
-const plMonths = flow.months.map((m, i) => ({ m: `${m.slice(5)}/${m.slice(0, 4)}`, sales: flow.sales[i], expense: flow.expense[i], profit: flow.sales[i] - flow.expense[i] }));
+const plMonths = flow.months.map((m, i) => ({ m: `${m.slice(5)}/${m.slice(0, 4)}`, cashIn: flow.cashIn[i], expense: flow.expense[i], profit: flow.cashIn[i] - flow.expense[i] }));
 
 // Thẻ chỉ số lớn (nhìn là hiểu); màu theo slot categorical: xanh = thu, cam = chi.
 const kpis = [
-  { label: 'Tiền thu về', value: r.cashIn, bg: 'bg-[#c6efa0]' },
+  { label: 'Tiền thu về', value: r.cashIn + r.debtCollected, bg: 'bg-[#c6efa0]' },
   { label: 'Tổng chi phí', value: r.expenseTotal, bg: 'bg-[#ffd3b0]' },
   { label: r.profit >= 0 ? 'Lời' : 'Lỗ', value: r.profit, bg: r.profit >= 0 ? 'bg-[#a8eadf]' : 'bg-[#fdecea]' },
   { label: 'Khách còn nợ', value: debt, bg: 'bg-[#fbe0e4]' },
@@ -67,7 +67,7 @@ const metrics: [string, number][] = [
   ['Tổng vật tư', vatTu],
   ['Lấy giống vườn khác', cat.purchase],
   ['Còn nợ vườn', r.vendorDebt],
-  ['Tổng doanh thu', r.cashIn],
+  ['Tổng doanh thu', r.cashIn + r.debtCollected],
   ['Khách còn nợ', debt],
   ['Lời / lỗ', r.profit],
 ];
@@ -136,27 +136,27 @@ const rowsData: (string | number)[][] = [
         {r.profit >= 0 ? 'Đang lời' : 'Đang lỗ'} {vnd(Math.abs(r.profit))} đ
       </div>
       <div class="divide-y divide-xl-line">
-        <div class="flex justify-between gap-2 py-1.5 font-bold"><span>Bán được (đơn đã giao)</span><span class="tabular-nums">+{vnd(r.sales)}</span></div>
+        <div class="flex justify-between gap-2 py-1.5 font-bold"><span>Khách đã trả tiền đơn</span><span class="tabular-nums">+{vnd(r.cashIn)}</span></div>
+        {r.debtCollected > 0 && <div class="flex justify-between gap-2 py-1.5 font-bold"><span>Khách trả nợ cũ</span><span class="tabular-nums">+{vnd(r.debtCollected)}</span></div>}
         {plRows.filter(([, v]) => v).map(([k, v]) => (
           <div class="flex justify-between gap-2 py-1.5"><span>Trừ {k.toLowerCase()}</span><span class="tabular-nums text-red">−{vnd(v)}</span></div>
         ))}
         <div class:list={['flex justify-between gap-2 py-1.5 text-lg font-bold', r.profit >= 0 ? 'text-green' : 'text-red']}><span>= {r.profit >= 0 ? 'Lời' : 'Lỗ'}</span><span class="tabular-nums">{vnd(r.profit)}</span></div>
       </div>
       <p class="mt-3 text-sm text-label2">
-        Tính theo hàng đã giao, không phải tiền đã thu.
-        {unpaidSales > 0 && <> Trong số bán được, khách còn nợ <b class="text-label">{vnd(unpaidSales)} đ</b> chưa trả.</>}
-        {' '}Tiền thật đã về trong kỳ: thu {vnd(r.cashIn)} − chi {vnd(r.expenseTotal)} = <b class="text-label">{vnd(r.cashIn - r.expenseTotal)} đ</b>.
+        Chỉ tính tiền khách đã trả.
+        {unpaidSales > 0 && <> Hàng đã giao trong kỳ khách còn nợ <b class="text-label">{vnd(unpaidSales)} đ</b>, khi trả mới cộng vào lời.</>}
       </p>
     </section>
     <section class="card">
       <h2 class="mb-2 text-lg font-bold">Lời/lỗ từng tháng</h2>
       <table class="tbl">
-        <thead><tr><th>Tháng</th><th class="text-right">Bán được</th><th class="text-right">Chi</th><th class="text-right">Lời/lỗ</th></tr></thead>
+        <thead><tr><th>Tháng</th><th class="text-right">Thu về</th><th class="text-right">Chi</th><th class="text-right">Lời/lỗ</th></tr></thead>
         <tbody>
           {plMonths.map((x) => (
             <tr>
               <td>{x.m}</td>
-              <td class="text-right tabular-nums">{vnd(x.sales)}</td>
+              <td class="text-right tabular-nums">{vnd(x.cashIn)}</td>
               <td class="text-right tabular-nums">{vnd(x.expense)}</td>
               <td class:list={['text-right font-bold tabular-nums', x.profit >= 0 ? 'text-green' : 'text-red']}>{vnd(x.profit)}</td>
             </tr>
