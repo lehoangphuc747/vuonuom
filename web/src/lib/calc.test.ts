@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   orderTotals, customerDebt, allocateFifo, allocateCollection, stockByVariety, periodReport,
-  waitingBatches, vendorBalances, totalVendorDebt, monthlySales, monthlyFlow, familyBalance, expenseDue, lastDiscountPct, customerTotalDebt, allCustomerDebt, type OrderLike,
+  waitingBatches, vendorBalances, totalVendorDebt, monthlySales, monthlyFlow, familyBalance, expenseDue, lastDiscountPct, customerTotalDebt, allCustomerDebt, debtTimeline, type OrderLike,
 } from './calc';
 
 const o = (p: Partial<OrderLike> & { id: number }): OrderLike => ({
@@ -145,6 +145,24 @@ describe('customerTotalDebt', () => {
       { customerId: 2, kind: 'lend' as const, amount: 9_999 },
     ];
     expect(customerTotalDebt(orders, ledger, 1)).toBe(1_300);
+  });
+});
+
+describe('debtTimeline', () => {
+  it('gộp nợ cũ, đơn đã giao, tiền trả; số dư cuối = customerTotalDebt; bỏ đặt trước', () => {
+    const orders = [
+      o({ id: 2, customerId: 1, deliveryDate: '2026-11-02', items: [{ varietyId: 1, qty: 296, price: 180_000 }] }),
+      o({ id: 4, customerId: 1, deliveryDate: '2026-11-02', items: [{ varietyId: 1, qty: 1, price: 12_786_000 }], payments: [{ date: '2026-11-12', amount: 1_000_000 }] }),
+      o({ id: 13, customerId: 1, status: 'preorder', deliveryDate: '2026-11-08', items: [{ varietyId: 1, qty: 1, price: 50_000_000 }] }),
+    ];
+    const ledger = [
+      { id: 1, customerId: 1, date: '2026-10-28', kind: 'lend' as const, item: 'Nợ cũ', amount: 361_539_000 },
+      { id: 5, customerId: 1, date: '2026-11-12', kind: 'repay' as const, item: 'Thu nợ', amount: 24_000_000 },
+    ];
+    const t = debtTimeline(orders, ledger);
+    expect(t.map((r) => r.label)).toEqual(['Nợ cũ', 'Đơn #2', 'Đơn #4', 'Trả tiền đơn #4', 'Thu nợ']);
+    expect(t.at(-1)!.balance).toBe(customerTotalDebt(orders, ledger, 1));
+    expect(t.at(-1)!.balance).toBe(361_539_000 + 53_280_000 + 12_786_000 - 1_000_000 - 24_000_000);
   });
 });
 

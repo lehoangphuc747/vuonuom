@@ -196,3 +196,28 @@ export function lastDiscountPct(orders: OrderLike[], customerId: number) {
   const { gross } = orderTotals(last);
   return gross > 0 ? Math.round((last.discount / gross) * 10000) / 100 : 0;
 }
+
+export interface TimelineRow { date: string; label: string; orderId?: number; ledgerId?: number; plus: number; minus: number; balance: number }
+
+/**
+ * Sổ nợ chung của 1 khách theo ngày: đơn đã giao (+), tiền trả của đơn (−), sổ ghi nợ riêng (+/−).
+ * Cùng ngày: dòng sổ riêng trước, rồi đơn, rồi tiền trả. Số dư dòng cuối = `customerTotalDebt`.
+ */
+export function debtTimeline(
+  orders: (OrderLike & { payments: { date: string; amount: number; id?: number }[] })[],
+  ledger: { id: number; date: string; kind: 'lend' | 'collect' | 'repay'; item: string; amount: number }[],
+): TimelineRow[] {
+  const rows: (Omit<TimelineRow, 'balance'> & { rank: number; seq: number })[] = [];
+  for (const l of ledger) {
+    const minus = l.kind === 'repay';
+    rows.push({ date: l.date, label: l.item || (minus ? 'Trả nợ' : 'Ghi nợ'), ledgerId: l.id, plus: minus ? 0 : l.amount, minus: minus ? l.amount : 0, rank: minus ? 2 : 0, seq: l.id });
+  }
+  for (const o of orders.filter((x) => x.status === 'delivered')) {
+    const t = orderTotals(o);
+    rows.push({ date: o.deliveryDate, label: `Đơn #${o.id}`, orderId: o.id, plus: t.payable, minus: 0, rank: 1, seq: o.id });
+    for (const p of o.payments) rows.push({ date: p.date, label: `Trả tiền đơn #${o.id}`, orderId: o.id, plus: 0, minus: p.amount, rank: 2, seq: p.id ?? 0 });
+  }
+  rows.sort((a, b) => a.date.localeCompare(b.date) || a.rank - b.rank || a.seq - b.seq);
+  let balance = 0;
+  return rows.map(({ rank: _r, seq: _s, ...r }) => ({ ...r, balance: (balance += r.plus - r.minus) }));
+}

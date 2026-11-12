@@ -34,7 +34,7 @@ const json = (x: unknown) => JSON.stringify(x).replace(/</g, '\\u003c');
         <tbody>
           {list.map((c) => (
             <tr data-href={`/khach-hang/${c.id}`}>
-              <td class="font-bold">{c.name}{c.ledger !== 0 && <span class="ml-2 text-sm font-normal text-label2">Sổ riêng: {vnd(c.ledger)}</span>}</td>
+              <td class="font-bold">{c.name}</td>
               <td>{c.phone}</td>
               <td>{c.address}</td>
               <td class:list={['text-right tabular-nums', c.debt > 0 && 'font-bold text-red']}>{vnd(c.debt)}</td>

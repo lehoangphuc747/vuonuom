@@ -6,10 +6,10 @@ import * as s from '../../db/schema';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { loadOrders } from '../../lib/queries';
 import { fmtQty } from '../../lib/format';
-import { allocateCollection, customerDebt, customerTotalDebt, familyBalance, orderTotals } from '../../lib/calc';
+import { allocateCollection, customerTotalDebt, debtTimeline, familyBalance, orderTotals } from '../../lib/calc';
 import { dmy, today, toInt, vnd } from '../../lib/format';
 
-// 'collect' là dữ liệu cũ, vẫn hiển thị nhưng không còn cho chọn.
+// Form chỉ còn gửi 'lend'; 'repay'/'collect' là dữ liệu cũ hoặc do "Khách trả tiền" ghi.
 const KIND = { lend: 'Ghi nợ cũ / nợ thêm', repay: 'Trả nợ', collect: 'Thu hộ' } as const;
 
 const d = db();
@@ -20,7 +20,6 @@ let error = '';
 const ok = Astro.url.searchParams.get('ok') === '1';
 const sp = Astro.url.searchParams;
 const collected = toInt(sp.get('thu'));
-const collectedLedger = toInt(sp.get('no_cu'));
 const vname = new Map((await d.select().from(s.varieties)).map((v) => [v.id, v.name]));
 let orders = (await loadOrders(d)).filter((o) => o.customerId === id);
 let ledgerRows = await d.select().from(s.familyLedger)
@@ -56,7 +55,7 @@ if (Astro.request.method === 'POST') {
       const stmts: any[] = allocations.map((x) => d.insert(s.payments).values({ orderId: x.orderId, amount: x.amount, date, method: 'cash', note: 'Thu nợ' }));
       if (ledger > 0) stmts.push(d.insert(s.familyLedger).values({ customerId: id, date, kind: 'repay', item: 'Thu nợ', amount: ledger }));
       await d.batch(stmts as [any, ...any[]]);
-      return Astro.redirect(`/khach-hang/${id}?thu=${amount}&no_cu=${ledger}`);
+      return Astro.redirect(`/khach-hang/${id}?thu=${amount}`);
     }
   }
   if (a === 'ledger-add') {
@@ -75,23 +74,21 @@ if (Astro.request.method === 'POST') {
     return Astro.redirect(`/khach-hang/${id}`);
   }
 }
-const orderDebt = customerDebt(orders, id);
-const ledgerBalance = familyBalance(ledgerRows);
 const totalDebt = customerTotalDebt(orders, ledgerRows, id);
-// Số dư sau từng dòng sổ (theo thứ tự thời gian) để dễ soát lệch.
-const running = new Map<number, number>();
-{ let b = 0; for (const r of [...ledgerRows].sort((x, y) => x.date.localeCompare(y.date) || x.id - y.id)) { b += r.kind === 'repay' ? -r.amount : r.amount; running.set(r.id, b); } }
+// Mới nhất ở trên.
+const timeline = debtTimeline(orders, ledgerRows).reverse();
+const pending = orders.filter((o) => o.status === 'preorder');
 ---
 <Layout title={c.name} back="/khach-hang">
   <div class="flex flex-col gap-2">
     {ok && <div class="ok shrink-0">Đã lưu khách và công nợ cũ.</div>}
-    {collected > 0 && <div class="ok shrink-0">Đã thu {vnd(collected)} đ{collectedLedger > 0 ? `: trừ nợ cũ ${vnd(collectedLedger)} đ, trừ đơn hàng ${vnd(collected - collectedLedger)} đ` : ' (trừ đơn hàng cũ trước)'}.</div>}
+    {collected > 0 && <div class="ok shrink-0">Đã ghi khách trả {vnd(collected)} đ.</div>}
     {error && <div class="err shrink-0">{error}</div>}
 
-    <div class="card grid grid-cols-2 gap-2 sm:grid-cols-3">
-      <div><div class="text-sm font-bold sm:text-base">Nợ đơn hàng</div><input class="input" readonly value={vnd(orderDebt)} /></div>
-      <div><div class="text-sm font-bold sm:text-base">Sổ ghi nợ riêng</div><input class="input" readonly value={vnd(ledgerBalance)} /></div>
-      <div class="col-span-2 sm:col-span-1"><div class="text-sm font-bold sm:text-base">Tổng còn nợ</div><input class:list={['input text-xl font-bold', totalDebt > 0 && 'text-red']} readonly value={vnd(totalDebt)} /></div>
+    <div class="card flex flex-wrap items-center justify-between gap-2">
+      <div><div class="text-base font-bold">Còn nợ</div>
+        <div class:list={['text-2xl font-bold tabular-nums', totalDebt > 0 && 'text-red']}>{vnd(totalDebt)} đ</div></div>
+      <a class="btn btn-green" href={`/khach-hang/${id}/lich-su`}>Xuất Excel / PDF</a>
     </div>
 
     <form method="post" class="card grid grid-cols-2 gap-2">
@@ -108,74 +105,67 @@ const running = new Map<number, number>();
     </form>
 
     {totalDebt > 0 && (
-      <form method="post" class="card flex flex-wrap items-end gap-2">
+      <form method="post" class="card flex flex-wrap items-end gap-2"
+        onsubmit="return confirm('Ghi khách trả ' + this.amount.value + ' đ?')">
         <input type="hidden" name="_action" value="collect" />
-        <div><span class="block text-base font-bold">Thu nợ (trừ nợ cũ trước, rồi đơn cũ → mới)</span>
-          <input class="input money" name="amount" inputmode="numeric" value={vnd(totalDebt)} /></div>
+        <div><span class="block text-base font-bold">Khách trả tiền</span>
+          <input class="input money" name="amount" inputmode="numeric" required placeholder="Số tiền" /></div>
         <div><span class="block text-base font-bold">Ngày</span><DateInput name="date" value={today()} /></div>
-        <button class="btn btn-cyan">Thu nợ</button>
+        <button class="btn btn-cyan">Lưu</button>
       </form>
     )}
 
-    <section class="card">
-      <div class="mb-2 flex items-center justify-between gap-2"><h2 class="text-lg font-bold">Lịch sử đơn</h2><a class="btn btn-green" href={`/khach-hang/${id}/lich-su`}>Xuất Excel / PDF</a></div>
-      <div class="overflow-x-auto">
-      <table class="tbl">
-        <thead><tr><th>#</th><th>Ngày giao</th><th>Trạng thái</th><th>Hàng</th><th class="text-right">Phải trả</th><th class="text-right">Còn nợ</th></tr></thead>
-        <tbody>
-          {orders.map((o) => { const t = orderTotals(o); return (
-            <tr data-href={`/hoa-don/${o.id}`}>
-              <td>{o.id}</td><td>{dmy(o.deliveryDate)}</td>
-              <td>{({ preorder: 'Đặt trước', delivered: 'Đã giao', cancelled: 'Đã hủy' })[o.status]}</td>
-              <td>{o.items.map((i) => `${vname.get(i.varietyId) ?? '?'} ${fmtQty(i.qty)} ${i.unit}`).join(', ')}</td>
-              <td class="text-right tabular-nums">{vnd(t.payable)}</td>
-              <td class="text-right tabular-nums">{vnd(o.status === 'delivered' ? t.due : 0)}</td>
-            </tr>); })}
-          {orders.length === 0 && <tr><td colspan="6" class="text-label2">Chưa có đơn.</td></tr>}
-        </tbody>
-      </table>
-      </div>
-    </section>
-
     <section class="card" id="so-ghi-no">
-      <h2 class="mb-2 text-lg font-bold">Sổ ghi nợ riêng</h2>
-      <form method="post" class="mb-3 grid gap-2 sm:grid-cols-[13.5rem_11rem_1fr_11rem_auto] sm:items-end">
+      <h2 class="mb-2 text-lg font-bold">Sổ nợ</h2>
+      <form method="post" class="mb-3 grid gap-2 sm:grid-cols-[13.5rem_1fr_11rem_auto] sm:items-end">
         <input type="hidden" name="_action" value="ledger-add" />
+        <input type="hidden" name="kind" value="lend" />
         <div><span class="block text-base font-bold">Ngày</span><DateInput name="date" value={today()} /></div>
-        <label><span class="block text-base font-bold">Loại</span>
-          <select class="input" name="kind">
-            <option value="lend">Ghi nợ thêm</option>
-            <option value="repay">Trả nợ</option>
-          </select></label>
-        <label><span class="block text-base font-bold">Nội dung</span><input class="input" name="item" /></label>
+        <label><span class="block text-base font-bold">Ghi nợ thêm (không có đơn)</span><input class="input" name="item" placeholder="Nội dung" /></label>
         <label><span class="block text-base font-bold">Số tiền</span><input class="input money" name="amount" inputmode="numeric" /></label>
-        <button class="btn btn-cyan">Lưu</button>
+        <button class="btn btn-cyan">Ghi nợ</button>
       </form>
       <div class="overflow-x-auto">
         <table class="tbl">
-          <thead><tr><th>Ngày</th><th>Loại</th><th>Nội dung</th><th class="text-right">Số tiền</th><th class="text-right">Số dư sau</th><th class="w-20"></th></tr></thead>
+          <thead><tr><th>Ngày</th><th>Nội dung</th><th class="text-right max-sm:hidden">Tăng</th><th class="text-right max-sm:hidden">Giảm</th><th class="text-right">Còn nợ</th><th class="w-20 max-sm:hidden"></th></tr></thead>
           <tbody>
-            {ledgerRows.map((r) => (
-              <tr>
+            {timeline.map((r) => (
+              <tr data-href={r.orderId ? `/hoa-don/${r.orderId}` : undefined}>
                 <td>{dmy(r.date)}</td>
-                <td>{KIND[r.kind]}</td>
-                <td>{r.item}</td>
-                <td class:list={['text-right tabular-nums', r.kind === 'repay' && 'text-green']}>{r.kind === 'repay' ? '−' : ''}{vnd(r.amount)}</td>
-                <td class="text-right tabular-nums text-label2">{vnd(running.get(r.id) ?? 0)}</td>
-                <td>
+                <td>{r.label}<div class:list={['tabular-nums sm:hidden', r.minus && 'text-green']}>{r.plus ? '+' + vnd(r.plus) : '−' + vnd(r.minus)}</div></td>
+                <td class="text-right tabular-nums max-sm:hidden">{r.plus ? vnd(r.plus) : ''}</td>
+                <td class="text-right tabular-nums text-green max-sm:hidden">{r.minus ? '−' + vnd(r.minus) : ''}</td>
+                <td class="text-right font-bold tabular-nums">{vnd(r.balance)}</td>
+                <td class="max-sm:hidden">{r.ledgerId && (
                   <form method="post" onsubmit="return confirm('Xóa dòng này?')">
                     <input type="hidden" name="_action" value="ledger-delete" />
-                    <input type="hidden" name="id" value={r.id} />
-                    <button class="btn-sm bg-xl-pink ">Xóa</button>
-                  </form>
-                </td>
+                    <input type="hidden" name="id" value={r.ledgerId} />
+                    <button class="btn-sm bg-xl-pink">Xóa</button>
+                  </form>)}</td>
               </tr>
             ))}
-            {ledgerRows.length === 0 && <tr><td colspan="6" class="text-label2">Chưa có dòng nào.</td></tr>}
+            {timeline.length === 0 && <tr><td colspan="6" class="text-label2">Chưa có nợ.</td></tr>}
           </tbody>
         </table>
       </div>
     </section>
+
+    {pending.length > 0 && (
+      <section class="card">
+        <h2 class="mb-2 text-lg font-bold">Đơn đặt trước (chưa tính nợ)</h2>
+        <table class="tbl">
+          <tbody>
+            {pending.map((o) => (
+              <tr data-href={`/hoa-don/${o.id}`}>
+                <td>#{o.id}</td><td>{dmy(o.deliveryDate)}</td>
+                <td class="max-sm:hidden">{o.items.map((i) => `${vname.get(i.varietyId) ?? '?'} ${fmtQty(i.qty)} ${i.unit}`).join(', ')}</td>
+                <td class="text-right tabular-nums">{vnd(orderTotals(o).payable)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+    )}
   </div>
 
   <script>
