@@ -51,9 +51,10 @@ if (Astro.request.method === 'POST') {
     else if (leftover > 0) error = `Khách chỉ còn nợ ${vnd(amount - leftover)} đ. Nhập số nhỏ hơn hoặc bằng.`;
     else {
       const date = String(f.get('date') || today());
+      const note = str('note');
       // Một khoản thu = một lượt ghi duy nhất (nợ cũ + các đơn): hoặc ghi đủ, hoặc không ghi gì.
-      const stmts: any[] = allocations.map((x) => d.insert(s.payments).values({ orderId: x.orderId, amount: x.amount, date, method: 'cash', note: 'Thu nợ' }));
-      if (ledger > 0) stmts.push(d.insert(s.familyLedger).values({ customerId: id, date, kind: 'repay', item: 'Thu nợ', amount: ledger }));
+      const stmts: any[] = allocations.map((x) => d.insert(s.payments).values({ orderId: x.orderId, amount: x.amount, date, method: 'cash', note: note || 'Thu nợ' }));
+      if (ledger > 0) stmts.push(d.insert(s.familyLedger).values({ customerId: id, date, kind: 'repay', item: 'Thu nợ', amount: ledger, note }));
       await d.batch(stmts as [any, ...any[]]);
       return Astro.redirect(`/khach-hang/${id}?thu=${amount}`);
     }
@@ -65,8 +66,37 @@ if (Astro.request.method === 'POST') {
     else if (amount <= 0) error = 'Nhập số tiền.';
     else if (kind === 'repay' && amount > familyBalance(ledgerRows)) error = `Sổ ghi nợ riêng chỉ còn ${vnd(Math.max(familyBalance(ledgerRows), 0))} đ, không thể trả ${vnd(amount)} đ. Nợ của các đơn hàng thì dùng "Thu nợ".`;
     else {
-      await d.insert(s.familyLedger).values({ customerId: id, date: str('date') || today(), kind, item: str('item'), amount });
+      await d.insert(s.familyLedger).values({ customerId: id, date: str('date') || today(), kind, item: str('item'), amount, note: str('note') });
       return Astro.redirect(`/khach-hang/${id}`);
+    }
+  }
+  if (a === 'ledger-edit') {
+    const amount = toInt(str('amount'));
+    if (amount <= 0) error = 'Nhập số tiền.';
+    else {
+      await d.update(s.familyLedger).set({ date: str('date') || today(), item: str('item'), amount, note: str('note') })
+        .where(and(eq(s.familyLedger.id, toInt(str('id'))), eq(s.familyLedger.customerId, id)));
+      return Astro.redirect(`/khach-hang/${id}`);
+    }
+  }
+  if (a === 'payment-edit' || a === 'payment-delete') {
+    // Chỉ cho sửa thanh toán thuộc đơn của chính khách này.
+    const pid = toInt(str('id'));
+    const o = orders.find((x) => x.payments.some((p) => p.id === pid));
+    const old = o?.payments.find((p) => p.id === pid);
+    if (!o || !old) error = 'Không tìm thấy khoản trả này.';
+    else if (a === 'payment-delete') {
+      await d.delete(s.payments).where(eq(s.payments.id, pid));
+      return Astro.redirect(`/khach-hang/${id}`);
+    } else {
+      const amount = toInt(str('amount'));
+      const max = orderTotals(o).due + old.amount;
+      if (amount <= 0) error = 'Nhập số tiền.';
+      else if (amount > max) error = `Đơn #${o.id} chỉ còn nợ ${vnd(max)} đ, không thể ghi trả ${vnd(amount)} đ.`;
+      else {
+        await d.update(s.payments).set({ date: str('date') || today(), amount, note: str('note') }).where(eq(s.payments.id, pid));
+        return Astro.redirect(`/khach-hang/${id}`);
+      }
     }
   }
   if (a === 'ledger-delete') {
@@ -111,39 +141,59 @@ const pending = orders.filter((o) => o.status === 'preorder');
         <div><span class="block text-base font-bold">Khách trả tiền</span>
           <input class="input money" name="amount" inputmode="numeric" required placeholder="Số tiền" /></div>
         <div><span class="block text-base font-bold">Ngày</span><DateInput name="date" value={today()} /></div>
+        <label class="min-w-0 flex-1"><span class="block text-base font-bold">Ghi chú</span><input class="input" name="note" placeholder="Vd: chuyển khoản, ai đưa" /></label>
         <button class="btn btn-cyan">Lưu</button>
       </form>
     )}
 
     <section class="card" id="so-ghi-no">
       <h2 class="mb-2 text-lg font-bold">Sổ nợ</h2>
-      <form method="post" class="mb-3 grid gap-2 sm:grid-cols-[13.5rem_1fr_11rem_auto] sm:items-end">
+      <form method="post" class="mb-3 grid gap-2 sm:grid-cols-[13.5rem_1fr_11rem_1fr_auto] sm:items-end">
         <input type="hidden" name="_action" value="ledger-add" />
         <input type="hidden" name="kind" value="lend" />
         <div><span class="block text-base font-bold">Ngày</span><DateInput name="date" value={today()} /></div>
         <label><span class="block text-base font-bold">Ghi nợ thêm (không có đơn)</span><input class="input" name="item" placeholder="Nội dung" /></label>
         <label><span class="block text-base font-bold">Số tiền</span><input class="input money" name="amount" inputmode="numeric" /></label>
+        <label><span class="block text-base font-bold">Ghi chú</span><input class="input" name="note" /></label>
         <button class="btn btn-cyan">Ghi nợ</button>
       </form>
       <div class="overflow-x-auto">
         <table class="tbl">
           <thead><tr><th>Ngày</th><th>Nội dung</th><th class="text-right max-sm:hidden">Tăng</th><th class="text-right max-sm:hidden">Giảm</th><th class="text-right">Còn nợ</th><th class="w-20 max-sm:hidden"></th></tr></thead>
           <tbody>
-            {timeline.map((r) => (
-              <tr data-href={r.orderId ? `/hoa-don/${r.orderId}` : undefined}>
+            {timeline.map((r) => {
+              const edit = r.ledgerId ? 'ledger' : r.paymentId ? 'payment' : '';
+              const rid = r.ledgerId ?? r.paymentId;
+              return (<>
+              <tr data-href={edit ? undefined : `/hoa-don/${r.orderId}`} data-toggle={edit ? `e-${edit}-${rid}` : undefined}>
                 <td>{dmy(r.date)}</td>
-                <td>{r.label}<div class:list={['tabular-nums sm:hidden', r.minus && 'text-green']}>{r.plus ? '+' + vnd(r.plus) : '−' + vnd(r.minus)}</div></td>
+                <td>{r.label}{r.note && <div class="text-sm text-label2">{r.note}</div>}<div class:list={['tabular-nums sm:hidden', r.minus && 'text-green']}>{r.plus ? '+' + vnd(r.plus) : '−' + vnd(r.minus)}</div></td>
                 <td class="text-right tabular-nums max-sm:hidden">{r.plus ? vnd(r.plus) : ''}</td>
                 <td class="text-right tabular-nums text-green max-sm:hidden">{r.minus ? '−' + vnd(r.minus) : ''}</td>
                 <td class="text-right font-bold tabular-nums">{vnd(r.balance)}</td>
-                <td class="max-sm:hidden">{r.ledgerId && (
-                  <form method="post" onsubmit="return confirm('Xóa dòng này?')">
-                    <input type="hidden" name="_action" value="ledger-delete" />
-                    <input type="hidden" name="id" value={r.ledgerId} />
-                    <button class="btn-sm bg-xl-pink">Xóa</button>
-                  </form>)}</td>
+                <td class="max-sm:hidden">{edit && <span class="btn-sm bg-xl-yellow">Sửa</span>}</td>
               </tr>
-            ))}
+              {edit && (
+                <tr id={`e-${edit}-${rid}`} hidden>
+                  <td colspan="6">
+                    <form method="post" class="grid gap-2 sm:grid-cols-[13.5rem_1fr_11rem_1fr] sm:items-end">
+                      <input type="hidden" name="id" value={rid} />
+                      <div><span class="block text-base font-bold">Ngày</span><DateInput name="date" value={r.date} /></div>
+                      {edit === 'ledger'
+                        ? <label><span class="block text-base font-bold">Nội dung</span><input class="input" name="item" value={r.label} /></label>
+                        : <div><span class="block text-base font-bold">Nội dung</span><div class="input">{r.label}</div></div>}
+                      <label><span class="block text-base font-bold">Số tiền</span><input class="input money" name="amount" inputmode="numeric" value={vnd(r.plus || r.minus)} /></label>
+                      <label><span class="block text-base font-bold">Ghi chú</span><input class="input" name="note" value={r.note} /></label>
+                      <div class="flex justify-end gap-2 sm:col-span-4">
+                        <button class="btn btn-cyan" name="_action" value={`${edit}-edit`}>Lưu</button>
+                        <button class="btn btn-pink order-first" name="_action" value={`${edit}-delete`} formnovalidate onclick="return confirm('Xóa dòng này?')">Xóa</button>
+                      </div>
+                    </form>
+                  </td>
+                </tr>
+              )}
+              </>);
+            })}
             {timeline.length === 0 && <tr><td colspan="6" class="text-label2">Chưa có nợ.</td></tr>}
           </tbody>
         </table>
@@ -170,8 +220,10 @@ const pending = orders.filter((o) => o.status === 'preorder');
 
   <script>
     document.addEventListener('click', (e) => {
-      const tr = (e.target as HTMLElement).closest('tr[data-href]') as HTMLTableRowElement | null;
-      if (tr) location.href = tr.dataset.href!;
+      const tr = (e.target as HTMLElement).closest('tr[data-href], tr[data-toggle]') as HTMLTableRowElement | null;
+      if (!tr) return;
+      if (tr.dataset.href) location.href = tr.dataset.href;
+      else { const row = document.getElementById(tr.dataset.toggle!); if (row) row.hidden = !row.hidden; }
     });
   </script>
 </Layout>
