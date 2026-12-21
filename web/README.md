@@ -59,6 +59,22 @@ npm run dev
 
 Dữ liệu local nằm trong `.wrangler/`, không ảnh hưởng dữ liệu thật. Test: `npm test`.
 
+## Nạp dữ liệu thật trong repo vào local
+
+Thư mục `backup/` có bản xuất dữ liệu (vd. `vuonuom-2026-12-21.sql`). Muốn chạy local với dữ liệu đó:
+
+1. `git pull` để lấy bản mới nhất.
+2. Xóa database local cũ: xóa thư mục `web/.wrangler/state/v3/d1` (dừng `npm run dev` trước).
+   File SQL đã có sẵn lệnh tạo bảng nên **không** chạy `migrations apply --local` trước.
+3. Trong `web/`:
+   ```sh
+   npx wrangler d1 execute vuonuom --local --file ../backup/vuonuom-2026-12-21.sql
+   ```
+4. Kiểm: `npx wrangler d1 execute vuonuom --local --command "select count(*) from customers"`, rồi `npm run dev`.
+
+Lỗi `no such table` khi nạp nghĩa là file xuất mới chưa được sắp lại (Cloudflare xuất bảng theo thứ tự bất kỳ):
+đưa các lệnh `CREATE TABLE` lên đầu file rồi nạp lại.
+
 ## Sao lưu
 
 ```sh

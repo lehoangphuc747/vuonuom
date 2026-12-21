@@ -1,17 +1,8 @@
-PRAGMA defer_foreign_keys=TRUE;
 CREATE TABLE IF NOT EXISTS "d1_migrations"(
 		id         INTEGER PRIMARY KEY AUTOINCREMENT,
 		name       TEXT UNIQUE,
 		applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
-INSERT INTO "d1_migrations" ("id","name","applied_at") VALUES(1,'0000_init.sql','2026-10-16 05:44:52');
-INSERT INTO "d1_migrations" ("id","name","applied_at") VALUES(2,'0001_seed.sql','2026-10-16 05:44:52');
-INSERT INTO "d1_migrations" ("id","name","applied_at") VALUES(3,'0002_ledger_customer.sql','2026-10-16 10:22:17');
-INSERT INTO "d1_migrations" ("id","name","applied_at") VALUES(4,'0003_ledger_to_bame.sql','2026-10-16 10:22:18');
-INSERT INTO "d1_migrations" ("id","name","applied_at") VALUES(5,'0004_stock_expense.sql','2026-10-16 12:17:45');
-INSERT INTO "d1_migrations" ("id","name","applied_at") VALUES(6,'0005_stock_expense_no_fk.sql','2026-10-16 12:48:19');
-INSERT INTO "d1_migrations" ("id","name","applied_at") VALUES(7,'0006_vendors.sql','2026-11-03 03:45:59');
-INSERT INTO "d1_migrations" ("id","name","applied_at") VALUES(8,'0007_vendor_payments.sql','2026-11-03 08:07:57');
 CREATE TABLE `customers` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`name` text NOT NULL,
@@ -21,11 +12,6 @@ CREATE TABLE `customers` (
 	`created_at` text DEFAULT (datetime('now')) NOT NULL,
 	`updated_at` text DEFAULT (datetime('now')) NOT NULL
 );
-INSERT INTO "customers" ("id","name","phone","address","note","created_at","updated_at") VALUES(1,'Nghĩa Trí','','','','2026-10-28 10:14:25','2026-10-28 10:14:25');
-INSERT INTO "customers" ("id","name","phone","address","note","created_at","updated_at") VALUES(2,'Bố Mẹ','','','','2026-10-28 13:55:35','2026-10-28 13:55:41');
-INSERT INTO "customers" ("id","name","phone","address","note","created_at","updated_at") VALUES(3,'Thành Quỳnh','','','','2026-10-28 13:56:19','2026-10-28 13:56:34');
-INSERT INTO "customers" ("id","name","phone","address","note","created_at","updated_at") VALUES(4,'Dì Đào','0916481013','Gần Trai Xin','','2026-11-03 03:09:26','2026-11-03 03:09:26');
-INSERT INTO "customers" ("id","name","phone","address","note","created_at","updated_at") VALUES(6,'Trường','','','Nợ (27/11/2026)','2026-11-05 11:30:29','2026-12-04 10:49:30');
 CREATE TABLE `expense_payments` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`expense_id` integer NOT NULL,
@@ -35,6 +21,126 @@ CREATE TABLE `expense_payments` (
 	`created_at` text DEFAULT (datetime('now')) NOT NULL,
 	FOREIGN KEY (`expense_id`) REFERENCES `expenses`(`id`) ON UPDATE no action ON DELETE cascade
 );
+CREATE TABLE `expenses` (
+	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	`category` text NOT NULL,
+	`date` text NOT NULL,
+	`item` text NOT NULL,
+	`qty` real,
+	`unit` text DEFAULT '' NOT NULL,
+	`price` integer,
+	`total` integer NOT NULL,
+	`vendor` text DEFAULT '' NOT NULL,
+	`note` text DEFAULT '' NOT NULL,
+	`created_at` text DEFAULT (datetime('now')) NOT NULL,
+	`updated_at` text DEFAULT (datetime('now')) NOT NULL
+, `vendor_id` integer);
+CREATE TABLE `family_ledger` (
+	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	`date` text NOT NULL,
+	`kind` text NOT NULL,
+	`item` text DEFAULT '' NOT NULL,
+	`qty` real,
+	`unit` text DEFAULT '' NOT NULL,
+	`price` integer,
+	`amount` integer NOT NULL,
+	`method` text DEFAULT '' NOT NULL,
+	`note` text DEFAULT '' NOT NULL,
+	`created_at` text DEFAULT (datetime('now')) NOT NULL
+, `customer_id` integer REFERENCES customers(id));
+CREATE TABLE `order_items` (
+	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	`order_id` integer NOT NULL,
+	`variety_id` integer NOT NULL,
+	`qty` real NOT NULL,
+	`unit` text NOT NULL,
+	`price` integer NOT NULL,
+	FOREIGN KEY (`order_id`) REFERENCES `orders`(`id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`variety_id`) REFERENCES `varieties`(`id`) ON UPDATE no action ON DELETE no action
+);
+CREATE TABLE `orders` (
+	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	`status` text NOT NULL,
+	`customer_id` integer,
+	`ship_name` text DEFAULT '' NOT NULL,
+	`ship_phone` text DEFAULT '' NOT NULL,
+	`ship_address` text DEFAULT '' NOT NULL,
+	`order_date` text NOT NULL,
+	`delivery_date` text NOT NULL,
+	`discount` integer DEFAULT 0 NOT NULL,
+	`delivery_method` text DEFAULT 'ship' NOT NULL,
+	`note` text DEFAULT '' NOT NULL,
+	`cancelled_at` text,
+	`cancel_reason` text DEFAULT '' NOT NULL,
+	`created_at` text DEFAULT (datetime('now')) NOT NULL,
+	`updated_at` text DEFAULT (datetime('now')) NOT NULL,
+	FOREIGN KEY (`customer_id`) REFERENCES `customers`(`id`) ON UPDATE no action ON DELETE no action
+);
+CREATE TABLE `payments` (
+	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	`order_id` integer NOT NULL,
+	`date` text NOT NULL,
+	`amount` integer NOT NULL,
+	`method` text DEFAULT 'cash' NOT NULL,
+	`note` text DEFAULT '' NOT NULL,
+	`created_at` text DEFAULT (datetime('now')) NOT NULL,
+	FOREIGN KEY (`order_id`) REFERENCES `orders`(`id`) ON UPDATE no action ON DELETE cascade
+);
+CREATE TABLE `settings` (
+	`key` text PRIMARY KEY NOT NULL,
+	`value` text NOT NULL
+);
+CREATE TABLE `varieties` (
+	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	`name` text NOT NULL,
+	`unit` text DEFAULT 'Thiên' NOT NULL,
+	`default_price` integer DEFAULT 0 NOT NULL,
+	`active` integer DEFAULT true NOT NULL,
+	`created_at` text DEFAULT (datetime('now')) NOT NULL,
+	`updated_at` text DEFAULT (datetime('now')) NOT NULL
+);
+CREATE TABLE IF NOT EXISTS "stock_moves" (
+	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	`date` text NOT NULL,
+	`variety_id` integer NOT NULL,
+	`qty` real NOT NULL,
+	`kind` text NOT NULL,
+	`note` text DEFAULT '' NOT NULL,
+	`expense_id` integer,
+	`created_at` text DEFAULT (datetime('now')) NOT NULL,
+	FOREIGN KEY (`variety_id`) REFERENCES `varieties`(`id`) ON UPDATE no action ON DELETE no action
+);
+CREATE TABLE `vendors` (
+	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	`name` text NOT NULL,
+	`phone` text DEFAULT '' NOT NULL,
+	`address` text DEFAULT '' NOT NULL,
+	`bank_account` text DEFAULT '' NOT NULL,
+	`note` text DEFAULT '' NOT NULL,
+	`created_at` text DEFAULT (datetime('now')) NOT NULL
+);
+CREATE TABLE `vendor_payments` (
+	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	`vendor_id` integer NOT NULL,
+	`date` text NOT NULL,
+	`amount` integer NOT NULL,
+	`note` text DEFAULT '' NOT NULL,
+	`created_at` text DEFAULT (datetime('now')) NOT NULL
+);
+PRAGMA defer_foreign_keys=TRUE;
+INSERT INTO "d1_migrations" ("id","name","applied_at") VALUES(1,'0000_init.sql','2026-10-16 05:44:52');
+INSERT INTO "d1_migrations" ("id","name","applied_at") VALUES(2,'0001_seed.sql','2026-10-16 05:44:52');
+INSERT INTO "d1_migrations" ("id","name","applied_at") VALUES(3,'0002_ledger_customer.sql','2026-10-16 10:22:17');
+INSERT INTO "d1_migrations" ("id","name","applied_at") VALUES(4,'0003_ledger_to_bame.sql','2026-10-16 10:22:18');
+INSERT INTO "d1_migrations" ("id","name","applied_at") VALUES(5,'0004_stock_expense.sql','2026-10-16 12:17:45');
+INSERT INTO "d1_migrations" ("id","name","applied_at") VALUES(6,'0005_stock_expense_no_fk.sql','2026-10-16 12:48:19');
+INSERT INTO "d1_migrations" ("id","name","applied_at") VALUES(7,'0006_vendors.sql','2026-11-03 03:45:59');
+INSERT INTO "d1_migrations" ("id","name","applied_at") VALUES(8,'0007_vendor_payments.sql','2026-11-03 08:07:57');
+INSERT INTO "customers" ("id","name","phone","address","note","created_at","updated_at") VALUES(1,'Nghĩa Trí','','','','2026-10-28 10:14:25','2026-10-28 10:14:25');
+INSERT INTO "customers" ("id","name","phone","address","note","created_at","updated_at") VALUES(2,'Bố Mẹ','','','','2026-10-28 13:55:35','2026-10-28 13:55:41');
+INSERT INTO "customers" ("id","name","phone","address","note","created_at","updated_at") VALUES(3,'Thành Quỳnh','','','','2026-10-28 13:56:19','2026-10-28 13:56:34');
+INSERT INTO "customers" ("id","name","phone","address","note","created_at","updated_at") VALUES(4,'Dì Đào','0916481013','Gần Trai Xin','','2026-11-03 03:09:26','2026-11-03 03:09:26');
+INSERT INTO "customers" ("id","name","phone","address","note","created_at","updated_at") VALUES(6,'Trường','','','Nợ (27/11/2026)','2026-11-05 11:30:29','2026-12-04 10:49:30');
 INSERT INTO "expense_payments" ("id","expense_id","date","amount","note","created_at") VALUES(6,4,'2026-10-15',11377500,'','2026-10-28 09:48:14');
 INSERT INTO "expense_payments" ("id","expense_id","date","amount","note","created_at") VALUES(7,5,'2026-10-19',5985000,'','2026-10-28 09:48:41');
 INSERT INTO "expense_payments" ("id","expense_id","date","amount","note","created_at") VALUES(8,6,'2026-10-27',6382500,'','2026-10-28 09:49:10');
@@ -77,20 +183,6 @@ INSERT INTO "expense_payments" ("id","expense_id","date","amount","note","create
 INSERT INTO "expense_payments" ("id","expense_id","date","amount","note","created_at") VALUES(53,48,'2026-12-04',1100000,'','2026-12-04 10:43:32');
 INSERT INTO "expense_payments" ("id","expense_id","date","amount","note","created_at") VALUES(54,49,'2026-12-09',1890000,'','2026-12-09 03:11:34');
 INSERT INTO "expense_payments" ("id","expense_id","date","amount","note","created_at") VALUES(55,50,'2026-12-21',11595000,'','2026-12-21 12:57:42');
-CREATE TABLE `expenses` (
-	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
-	`category` text NOT NULL,
-	`date` text NOT NULL,
-	`item` text NOT NULL,
-	`qty` real,
-	`unit` text DEFAULT '' NOT NULL,
-	`price` integer,
-	`total` integer NOT NULL,
-	`vendor` text DEFAULT '' NOT NULL,
-	`note` text DEFAULT '' NOT NULL,
-	`created_at` text DEFAULT (datetime('now')) NOT NULL,
-	`updated_at` text DEFAULT (datetime('now')) NOT NULL
-, `vendor_id` integer);
 INSERT INTO "expenses" ("id","category","date","item","qty","unit","price","total","vendor","note","created_at","updated_at","vendor_id") VALUES(4,'labor','2026-10-15','Công cắm vỉ',1517,'Vỉ',7500,11377500,'','','2026-10-28 09:48:14','2026-10-28 09:48:14',NULL);
 INSERT INTO "expenses" ("id","category","date","item","qty","unit","price","total","vendor","note","created_at","updated_at","vendor_id") VALUES(5,'labor','2026-10-19','Công cắm vỉ',798,'Vỉ',7500,5985000,'','','2026-10-28 09:48:41','2026-10-28 09:48:41',NULL);
 INSERT INTO "expenses" ("id","category","date","item","qty","unit","price","total","vendor","note","created_at","updated_at","vendor_id") VALUES(6,'labor','2026-10-27','Công cắm vỉ',851,'Vỉ',7500,6382500,'','','2026-10-28 09:49:10','2026-10-28 09:49:10',NULL);
@@ -133,19 +225,6 @@ INSERT INTO "expenses" ("id","category","date","item","qty","unit","price","tota
 INSERT INTO "expenses" ("id","category","date","item","qty","unit","price","total","vendor","note","created_at","updated_at","vendor_id") VALUES(48,'contractor','2026-12-04','Dọn vỉ',NULL,'',NULL,1100000,'','','2026-12-04 10:43:32','2026-12-04 10:43:32',NULL);
 INSERT INTO "expenses" ("id","category","date","item","qty","unit","price","total","vendor","note","created_at","updated_at","vendor_id") VALUES(49,'labor','2026-12-09','Công cắm vỉ',252,'Vỉ',7500,1890000,'','','2026-12-09 03:11:34','2026-12-09 03:11:34',NULL);
 INSERT INTO "expenses" ("id","category","date","item","qty","unit","price","total","vendor","note","created_at","updated_at","vendor_id") VALUES(50,'labor','2026-12-21','Công cắm vỉ',1546,'Vỉ',7500,11595000,'','Giống của Bố Mẹ','2026-12-21 12:57:42','2026-12-21 12:57:42',NULL);
-CREATE TABLE `family_ledger` (
-	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
-	`date` text NOT NULL,
-	`kind` text NOT NULL,
-	`item` text DEFAULT '' NOT NULL,
-	`qty` real,
-	`unit` text DEFAULT '' NOT NULL,
-	`price` integer,
-	`amount` integer NOT NULL,
-	`method` text DEFAULT '' NOT NULL,
-	`note` text DEFAULT '' NOT NULL,
-	`created_at` text DEFAULT (datetime('now')) NOT NULL
-, `customer_id` integer REFERENCES customers(id));
 INSERT INTO "family_ledger" ("id","date","kind","item","qty","unit","price","amount","method","note","created_at","customer_id") VALUES(1,'2026-10-28','lend','Nợ cũ',NULL,'',NULL,361539000,'','','2026-10-28 13:55:35',2);
 INSERT INTO "family_ledger" ("id","date","kind","item","qty","unit","price","amount","method","note","created_at","customer_id") VALUES(2,'2026-10-28','lend','Nợ cũ',NULL,'',NULL,101050000,'','','2026-10-28 13:56:19',3);
 INSERT INTO "family_ledger" ("id","date","kind","item","qty","unit","price","amount","method","note","created_at","customer_id") VALUES(3,'2026-10-29','repay','Thu nợ',NULL,'',NULL,101050000,'','','2026-10-29 04:20:26',3);
@@ -154,16 +233,6 @@ INSERT INTO "family_ledger" ("id","date","kind","item","qty","unit","price","amo
 INSERT INTO "family_ledger" ("id","date","kind","item","qty","unit","price","amount","method","note","created_at","customer_id") VALUES(10,'2026-12-04','lend','Mẹ mượn 30 tr đóng bảo hiểm, tiền thay bạt nhà kính 13 tr, tiền điện 03/12 ( 14,100.000',NULL,'',NULL,58100000,'','','2026-12-04 10:48:40',2);
 INSERT INTO "family_ledger" ("id","date","kind","item","qty","unit","price","amount","method","note","created_at","customer_id") VALUES(11,'2026-12-06','repay','Thu nợ',NULL,'',NULL,150000000,'','Tiền xe','2026-12-06 05:19:06',2);
 INSERT INTO "family_ledger" ("id","date","kind","item","qty","unit","price","amount","method","note","created_at","customer_id") VALUES(12,'2026-12-06','lend','330tr tiền phân',NULL,'',NULL,330000,'','','2026-12-06 05:19:31',2);
-CREATE TABLE `order_items` (
-	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
-	`order_id` integer NOT NULL,
-	`variety_id` integer NOT NULL,
-	`qty` real NOT NULL,
-	`unit` text NOT NULL,
-	`price` integer NOT NULL,
-	FOREIGN KEY (`order_id`) REFERENCES `orders`(`id`) ON UPDATE no action ON DELETE cascade,
-	FOREIGN KEY (`variety_id`) REFERENCES `varieties`(`id`) ON UPDATE no action ON DELETE no action
-);
 INSERT INTO "order_items" ("id","order_id","variety_id","qty","unit","price") VALUES(1,1,1,275,'Thiên',200000);
 INSERT INTO "order_items" ("id","order_id","variety_id","qty","unit","price") VALUES(16,8,1,158,'Thiên',200000);
 INSERT INTO "order_items" ("id","order_id","variety_id","qty","unit","price") VALUES(22,11,1,377,'Thiên',190000);
@@ -175,24 +244,6 @@ INSERT INTO "order_items" ("id","order_id","variety_id","qty","unit","price") VA
 INSERT INTO "order_items" ("id","order_id","variety_id","qty","unit","price") VALUES(30,14,1,114.5,'Thiên',190000);
 INSERT INTO "order_items" ("id","order_id","variety_id","qty","unit","price") VALUES(31,15,1,165,'Thiên',190000);
 INSERT INTO "order_items" ("id","order_id","variety_id","qty","unit","price") VALUES(32,16,1,350,'Thiên',190000);
-CREATE TABLE `orders` (
-	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
-	`status` text NOT NULL,
-	`customer_id` integer,
-	`ship_name` text DEFAULT '' NOT NULL,
-	`ship_phone` text DEFAULT '' NOT NULL,
-	`ship_address` text DEFAULT '' NOT NULL,
-	`order_date` text NOT NULL,
-	`delivery_date` text NOT NULL,
-	`discount` integer DEFAULT 0 NOT NULL,
-	`delivery_method` text DEFAULT 'ship' NOT NULL,
-	`note` text DEFAULT '' NOT NULL,
-	`cancelled_at` text,
-	`cancel_reason` text DEFAULT '' NOT NULL,
-	`created_at` text DEFAULT (datetime('now')) NOT NULL,
-	`updated_at` text DEFAULT (datetime('now')) NOT NULL,
-	FOREIGN KEY (`customer_id`) REFERENCES `customers`(`id`) ON UPDATE no action ON DELETE no action
-);
 INSERT INTO "orders" ("id","status","customer_id","ship_name","ship_phone","ship_address","order_date","delivery_date","discount","delivery_method","note","cancelled_at","cancel_reason","created_at","updated_at") VALUES(1,'delivered',1,'Nghĩa Trí','','','2026-10-21','2026-10-21',0,'ship','',NULL,'','2026-10-28 10:14:25','2026-10-28 10:14:25');
 INSERT INTO "orders" ("id","status","customer_id","ship_name","ship_phone","ship_address","order_date","delivery_date","discount","delivery_method","note","cancelled_at","cancel_reason","created_at","updated_at") VALUES(2,'delivered',2,'Bố Mẹ','','','2026-11-02','2026-11-02',0,'ship','',NULL,'','2026-11-02 12:39:07','2026-11-12 09:45:32');
 INSERT INTO "orders" ("id","status","customer_id","ship_name","ship_phone","ship_address","order_date","delivery_date","discount","delivery_method","note","cancelled_at","cancel_reason","created_at","updated_at") VALUES(4,'delivered',2,'Bố Mẹ','','','2026-11-02','2026-11-02',0,'ship','',NULL,'','2026-11-02 15:57:49','2026-11-12 09:45:55');
@@ -204,16 +255,6 @@ INSERT INTO "orders" ("id","status","customer_id","ship_name","ship_phone","ship
 INSERT INTO "orders" ("id","status","customer_id","ship_name","ship_phone","ship_address","order_date","delivery_date","discount","delivery_method","note","cancelled_at","cancel_reason","created_at","updated_at") VALUES(14,'delivered',6,'Trường','','','2026-11-29','2026-11-29',0,'ship','',NULL,'','2026-11-29 09:21:07','2026-11-29 09:21:07');
 INSERT INTO "orders" ("id","status","customer_id","ship_name","ship_phone","ship_address","order_date","delivery_date","discount","delivery_method","note","cancelled_at","cancel_reason","created_at","updated_at") VALUES(15,'delivered',3,'Thành Quỳnh','','','2026-12-16','2026-12-16',0,'ship','',NULL,'','2026-12-18 02:26:11','2026-12-18 02:26:11');
 INSERT INTO "orders" ("id","status","customer_id","ship_name","ship_phone","ship_address","order_date","delivery_date","discount","delivery_method","note","cancelled_at","cancel_reason","created_at","updated_at") VALUES(16,'delivered',3,'Thành Quỳnh','','','2026-12-21','2026-12-21',0,'ship','',NULL,'','2026-12-21 12:56:43','2026-12-21 12:56:43');
-CREATE TABLE `payments` (
-	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
-	`order_id` integer NOT NULL,
-	`date` text NOT NULL,
-	`amount` integer NOT NULL,
-	`method` text DEFAULT 'cash' NOT NULL,
-	`note` text DEFAULT '' NOT NULL,
-	`created_at` text DEFAULT (datetime('now')) NOT NULL,
-	FOREIGN KEY (`order_id`) REFERENCES `orders`(`id`) ON UPDATE no action ON DELETE cascade
-);
 INSERT INTO "payments" ("id","order_id","date","amount","method","note","created_at") VALUES(1,1,'2026-10-28',55000000,'transfer','','2026-10-28 10:20:18');
 INSERT INTO "payments" ("id","order_id","date","amount","method","note","created_at") VALUES(3,8,'2026-11-04',25000000,'transfer','','2026-11-04 04:37:13');
 INSERT INTO "payments" ("id","order_id","date","amount","method","note","created_at") VALUES(4,8,'2026-11-04',3300000,'transfer','','2026-11-04 06:52:07');
@@ -221,10 +262,6 @@ INSERT INTO "payments" ("id","order_id","date","amount","method","note","created
 INSERT INTO "payments" ("id","order_id","date","amount","method","note","created_at") VALUES(14,11,'2026-12-04',30000000,'cash','Thu nợ','2026-12-04 10:44:57');
 INSERT INTO "payments" ("id","order_id","date","amount","method","note","created_at") VALUES(15,11,'2026-12-09',30000000,'cash','Thu nợ','2026-12-18 02:24:59');
 INSERT INTO "payments" ("id","order_id","date","amount","method","note","created_at") VALUES(16,16,'2026-12-21',50000000,'transfer','Thanh toán khi giao','2026-12-21 12:56:43');
-CREATE TABLE `settings` (
-	`key` text PRIMARY KEY NOT NULL,
-	`value` text NOT NULL
-);
 INSERT INTO "settings" ("key","value") VALUES('farm_name','Hồng Phúc Farm – Vườn Ươm Cúc Makoto');
 INSERT INTO "settings" ("key","value") VALUES('farm_phone','0975805211');
 INSERT INTO "settings" ("key","value") VALUES('farm_address','Ka Đô - Lâm Đồng');
@@ -233,31 +270,11 @@ INSERT INTO "settings" ("key","value") VALUES('bank_code','VCB');
 INSERT INTO "settings" ("key","value") VALUES('bank_account','0561000622321');
 INSERT INTO "settings" ("key","value") VALUES('bank_holder','HOA HONG PHUC');
 INSERT INTO "settings" ("key","value") VALUES('thank_you','Cảm ơn quý khách đã tin tưởng và ủng hộ!');
-CREATE TABLE `varieties` (
-	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
-	`name` text NOT NULL,
-	`unit` text DEFAULT 'Thiên' NOT NULL,
-	`default_price` integer DEFAULT 0 NOT NULL,
-	`active` integer DEFAULT true NOT NULL,
-	`created_at` text DEFAULT (datetime('now')) NOT NULL,
-	`updated_at` text DEFAULT (datetime('now')) NOT NULL
-);
 INSERT INTO "varieties" ("id","name","unit","default_price","active","created_at","updated_at") VALUES(1,'Makoto','Thiên',190000,1,'2026-10-16 05:44:52','2026-10-16 05:44:52');
 INSERT INTO "varieties" ("id","name","unit","default_price","active","created_at","updated_at") VALUES(4,'Tiền Mượn','VNĐ',0,1,'2026-11-02 15:55:18','2026-11-02 15:55:50');
 INSERT INTO "varieties" ("id","name","unit","default_price","active","created_at","updated_at") VALUES(5,'Tiền Điện','VNĐ',0,1,'2026-11-02 15:55:22','2026-11-02 15:55:22');
 INSERT INTO "varieties" ("id","name","unit","default_price","active","created_at","updated_at") VALUES(6,'Nhân Giống Bán','Thiên',0,1,'2026-11-03 07:06:10','2026-11-03 07:06:10');
 INSERT INTO "varieties" ("id","name","unit","default_price","active","created_at","updated_at") VALUES(7,'Mua Ala Hồng Liên','Gói',160000,1,'2026-11-03 10:46:00','2026-11-04 02:59:57');
-CREATE TABLE IF NOT EXISTS "stock_moves" (
-	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
-	`date` text NOT NULL,
-	`variety_id` integer NOT NULL,
-	`qty` real NOT NULL,
-	`kind` text NOT NULL,
-	`note` text DEFAULT '' NOT NULL,
-	`expense_id` integer,
-	`created_at` text DEFAULT (datetime('now')) NOT NULL,
-	FOREIGN KEY (`variety_id`) REFERENCES `varieties`(`id`) ON UPDATE no action ON DELETE no action
-);
 INSERT INTO "stock_moves" ("id","date","variety_id","qty","kind","note","expense_id","created_at") VALUES(3,'2026-10-15',1,303.4,'propagate','Cắm vỉ',4,'2026-10-28 09:48:14');
 INSERT INTO "stock_moves" ("id","date","variety_id","qty","kind","note","expense_id","created_at") VALUES(4,'2026-10-19',1,159.6,'propagate','Cắm vỉ',5,'2026-10-28 09:48:41');
 INSERT INTO "stock_moves" ("id","date","variety_id","qty","kind","note","expense_id","created_at") VALUES(5,'2026-10-27',1,170.2,'propagate','Cắm vỉ',6,'2026-10-28 09:49:10');
@@ -274,24 +291,7 @@ INSERT INTO "stock_moves" ("id","date","variety_id","qty","kind","note","expense
 INSERT INTO "stock_moves" ("id","date","variety_id","qty","kind","note","expense_id","created_at") VALUES(19,'2026-12-04',1,157,'propagate','Cắm vỉ',47,'2026-12-04 10:40:49');
 INSERT INTO "stock_moves" ("id","date","variety_id","qty","kind","note","expense_id","created_at") VALUES(20,'2026-12-09',1,50.4,'propagate','Cắm vỉ',49,'2026-12-09 03:11:34');
 INSERT INTO "stock_moves" ("id","date","variety_id","qty","kind","note","expense_id","created_at") VALUES(21,'2026-12-21',1,309.2,'propagate','Cắm vỉ',50,'2026-12-21 12:57:42');
-CREATE TABLE `vendors` (
-	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
-	`name` text NOT NULL,
-	`phone` text DEFAULT '' NOT NULL,
-	`address` text DEFAULT '' NOT NULL,
-	`bank_account` text DEFAULT '' NOT NULL,
-	`note` text DEFAULT '' NOT NULL,
-	`created_at` text DEFAULT (datetime('now')) NOT NULL
-);
 INSERT INTO "vendors" ("id","name","phone","address","bank_account","note","created_at") VALUES(1,'Cúc Giống Hùng (Bác Chính Quyên)','','','','','2026-11-03 04:34:51');
-CREATE TABLE `vendor_payments` (
-	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
-	`vendor_id` integer NOT NULL,
-	`date` text NOT NULL,
-	`amount` integer NOT NULL,
-	`note` text DEFAULT '' NOT NULL,
-	`created_at` text DEFAULT (datetime('now')) NOT NULL
-);
 DELETE FROM sqlite_sequence;
 INSERT INTO "sqlite_sequence" ("name","seq") VALUES('d1_migrations',8);
 INSERT INTO "sqlite_sequence" ("name","seq") VALUES('varieties',7);
@@ -305,4 +305,5 @@ INSERT INTO "sqlite_sequence" ("name","seq") VALUES('payments',16);
 INSERT INTO "sqlite_sequence" ("name","seq") VALUES('family_ledger',12);
 INSERT INTO "sqlite_sequence" ("name","seq") VALUES('vendors',1);
 INSERT INTO "sqlite_sequence" ("name","seq") VALUES('vendor_payments',2);
-CREATE UNIQUE INDEX `varieties_name_unique` ON `varieties` (`name`);
+;
+CREATE UNIQUE INDEX `varieties_name_unique` ON `varieties` (`name`)
