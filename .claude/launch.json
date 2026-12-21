@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "vuonuom-web",
+      "runtimeExecutable": "/usr/bin/node",
+      "runtimeArgs": ["web/node_modules/astro/bin/astro.mjs", "dev", "--root", "web", "--port", "4400"],
+      "port": 4400
+    }
+  ]
+}

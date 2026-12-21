@@ -1,0 +1,27 @@
+{
+  "status": "done",
+  "commits": ["0339362", "2715ffa"],
+  "files_changed": [
+    "web/src/lib/queries.ts",
+    "web/src/lib/queries.test.ts",
+    "web/src/components/OrderForm.astro",
+    "web/src/pages/giao-hang/index.astro",
+    "web/src/pages/hoa-don/[id].astro",
+    "web/src/pages/khach-hang/[id].astro"
+  ],
+  "tests": {
+    "command": "./node_modules/.bin/vitest run && ./node_modules/.bin/astro build (npm không có trong PATH)",
+    "exit": 0,
+    "log": "Test Files  7 passed (7)\nTests  48 passed (48)\n[build] Complete!"
+  },
+  "screenshots": [
+    "docs/plans/2026-10-24-feedback-phuc-shots/giao-hang.png",
+    "docs/plans/2026-10-24-feedback-phuc-shots/hoa-don-1.png"
+  ],
+  "unsure": [
+    "npm không có trong PATH; đã chạy trực tiếp vitest và astro build trong node_modules/.bin (đúng hai script npm test / npm run build).",
+    "Nhãn lịch sử sổ ghi nợ cũng đổi thành 'Ghi nợ cũ / nợ thêm' vì dùng chung hằng KIND với option.",
+    "Chưa chụp được trạng thái cảnh báo đỏ 'Vượt số còn bán được' (headless shell không nhập liệu được); đã đọc lại logic.",
+    "web/graphify-out/ tạo ra để tra cứu, để untracked, không commit."
+  ]
+}
