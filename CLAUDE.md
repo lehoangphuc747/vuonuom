@@ -10,6 +10,9 @@ File hướng dẫn chính của dự án là file này (`CLAUDE.md`). `web/AGEN
   thì sao lưu `.wrangler/state` trước. `backup/` có dữ liệu khách hàng, không bao giờ commit.
 - **Luôn commit**: xong mỗi việc nhỏ là commit (Conventional Commits) và push; chỉ `git add` file mình sửa.
   Không để thay đổi nằm lâu chưa commit.
+- **Commit message phải chi tiết**: dòng đầu ngắn theo Conventional Commits, sau đó phần thân viết dài bằng tiếng Việt,
+  gạch đầu dòng: đã đổi gì (file/trang/hàm nào), vì sao đổi, ảnh hưởng tới dữ liệu hay cách dùng ra sao,
+  đã kiểm bằng cách nào và còn gì chưa kiểm. Đọc lại sau vài tháng phải hiểu mà không cần mở diff.
 - **Luôn cập nhật file này**: thêm quy định nghiệp vụ, lệnh, cấu hình hay bài học cần nhớ thì sửa `CLAUDE.md`
   trong cùng commit với code.
 - Người mới tự deploy lên tài khoản Cloudflare riêng: xem `web/README.md`.
