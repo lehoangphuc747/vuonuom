@@ -15,7 +15,24 @@ File hướng dẫn chính của dự án là file này (`CLAUDE.md`). `web/AGEN
   đã kiểm bằng cách nào và còn gì chưa kiểm. Đọc lại sau vài tháng phải hiểu mà không cần mở diff.
 - **Luôn cập nhật file này**: thêm quy định nghiệp vụ, lệnh, cấu hình hay bài học cần nhớ thì sửa `CLAUDE.md`
   trong cùng commit với code.
-- Người mới tự deploy lên tài khoản Cloudflare riêng: xem `web/README.md`.
+- Người mới tự deploy lên tài khoản Cloudflare riêng: xem `web/README.md` và mục "Người mới tham gia" bên dưới.
+
+## Người mới tham gia (thiết lập lại cho tài khoản mới)
+Khi người mới hỏi cách cài hay deploy, hướng dẫn họ từng bước theo `web/README.md`, chạy giúp nếu họ cho phép:
+1. `git clone` repo, vào `web/`, `npm install` (máy họ thường có `npm`; máy gốc thì gọi `node node_modules/...`).
+2. `npx wrangler login` bằng tài khoản Cloudflare **của họ**.
+3. `npx wrangler d1 create vuonuom` → chép `database_id` mới vào `web/wrangler.jsonc`; đổi `"name"` nếu muốn địa chỉ khác.
+4. `npx wrangler d1 migrations apply vuonuom --remote` rồi `npm run build` và `npx wrangler deploy`.
+5. Khóa web: tạo ứng dụng Cloudflare Access cho địa chỉ workers.dev, sửa `ACCESS_TEAM`/`ACCESS_AUD` trong
+   `wrangler.jsonc`, `npx wrangler secret put OWNER_EMAIL`, deploy lại. Chưa làm bước này thì ai cũng vào được.
+6. Vào trang Cài đặt sửa tên vườn, số điện thoại, tài khoản ngân hàng (seed `0001_seed.sql` là thông tin vườn gốc).
+7. Chạy thử ở máy: `npx wrangler d1 migrations apply vuonuom --local`, `npm run dev`, `npm test`.
+
+Lưu ý khi giúp người mới:
+- `wrangler.jsonc` trong repo là của vườn gốc (`database_id`, `ACCESS_*`). Người mới đổi trên máy họ, **không commit
+  đè** các giá trị đó lên repo chung; muốn commit việc khác thì bỏ file này ra (`git add` từng file).
+- Không cho người mới quyền vào database thật của vườn gốc; dữ liệu khách hàng không chia sẻ qua git.
+- Cộng tác qua GitHub: chủ repo mời họ làm collaborator, họ làm trên nhánh riêng và mở PR (hoặc push thẳng nếu chủ repo đồng ý).
 
 ## Cấu trúc
 - `web/` — ứng dụng chính (Astro + Cloudflare, Drizzle/D1, vitest). Hướng dẫn riêng cho agent: `web/AGENTS.md`.
