@@ -1,43 +1,68 @@
-# Astro Starter Kit: Minimal
+# VuonUom web — tự deploy lên tài khoản Cloudflare của bạn
+
+Cần: Node 22+, một tài khoản Cloudflare (gói miễn phí đủ dùng). Mọi lệnh chạy trong thư mục `web/`.
+
+## 1. Cài và đăng nhập
 
 ```sh
-npm create astro@latest -- --template minimal
+npm install
+npx wrangler login
 ```
 
-> 🧑‍🚀 **Seasoned astronaut?** Delete this file. Have fun!
+## 2. Tạo database D1 của riêng bạn
 
-## 🚀 Project Structure
-
-Inside of your Astro project, you'll see the following folders and files:
-
-```text
-/
-├── public/
-├── src/
-│   └── pages/
-│       └── index.astro
-└── package.json
+```sh
+npx wrangler d1 create vuonuom
 ```
 
-Astro looks for `.astro` or `.md` files in the `src/pages/` directory. Each page is exposed as a route based on its file name.
+Lệnh in ra `database_id`. Mở `wrangler.jsonc`, thay `database_id` bằng id đó.
+Đổi luôn `"name"` (tên worker) nếu muốn địa chỉ khác.
 
-There's nothing special about `src/components/`, but that's where we like to put any Astro/React/Vue/Svelte/Preact components.
+## 3. Tạo bảng
 
-Any static assets, like images, can be placed in the `public/` directory.
+```sh
+npx wrangler d1 migrations apply vuonuom --remote
+```
 
-## 🧞 Commands
+Migration `0001_seed.sql` có sẵn tên vườn, số điện thoại, tài khoản ngân hàng mẫu: sau khi deploy,
+vào trang **Cài đặt** sửa lại thông tin của bạn.
 
-All commands are run from the root of the project, from a terminal:
+## 4. Deploy
 
-| Command                   | Action                                           |
-| :------------------------ | :----------------------------------------------- |
-| `npm install`             | Installs dependencies                            |
-| `npm run dev`             | Starts local dev server at `localhost:4321`      |
-| `npm run build`           | Build your production site to `./dist/`          |
-| `npm run preview`         | Preview your build locally, before deploying     |
-| `npm run astro ...`       | Run CLI commands like `astro add`, `astro check` |
-| `npm run astro -- --help` | Get help using the Astro CLI                     |
+```sh
+npm run build
+npx wrangler deploy
+```
 
-## 👀 Want to learn more?
+Web chạy ở `https://<tên-worker>.<tài-khoản>.workers.dev`.
 
-Feel free to check [our documentation](https://docs.astro.build) or jump into our [Discord server](https://astro.build/chat).
+## 5. Chặn người lạ (bắt buộc)
+
+Nếu không đặt `OWNER_EMAIL`, web **mở cho tất cả mọi người**. Để khóa:
+
+1. Cloudflare Zero Trust → Access → Applications → thêm ứng dụng Self-hosted cho địa chỉ workers.dev ở trên,
+   chính sách cho phép email của bạn.
+2. Trong `wrangler.jsonc`, sửa `vars`: `ACCESS_TEAM` = tên team Zero Trust (phần trước `.cloudflareaccess.com`),
+   `ACCESS_AUD` = Application Audience (AUD) Tag của ứng dụng vừa tạo.
+3. Đặt danh sách email được vào (phân cách bằng dấu phẩy):
+   ```sh
+   npx wrangler secret put OWNER_EMAIL
+   ```
+4. Deploy lại (bước 4).
+
+## Chạy thử ở máy
+
+```sh
+npx wrangler d1 migrations apply vuonuom --local
+npm run dev
+```
+
+Dữ liệu local nằm trong `.wrangler/`, không ảnh hưởng dữ liệu thật. Test: `npm test`.
+
+## Sao lưu
+
+```sh
+npx wrangler d1 export vuonuom --remote --output ../backup/vuonuom-$(date +%F).sql
+```
+
+Thư mục `backup/` không được đưa lên git (có dữ liệu khách hàng).

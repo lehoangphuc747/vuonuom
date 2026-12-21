@@ -2,6 +2,18 @@
 
 Quản lý vườn: bán hàng, đặt trước, giao hàng, tồn kho, công nhân, cắm vỉ.
 
+File hướng dẫn chính của dự án là file này (`CLAUDE.md`). `web/AGENTS.md` chỉ trỏ về đây; mọi quy định mới ghi vào đây.
+
+## Luật làm việc (mọi người và mọi agent)
+- **Sao lưu trước khi đụng dữ liệu thật**: trước mọi lệnh ghi `--remote` (sửa dữ liệu, `migrations apply --remote`),
+  chạy `wrangler d1 export vuonuom --remote --output ../backup/vuonuom-<ngày>-<việc>.sql`. Kéo dữ liệu thật về local
+  thì sao lưu `.wrangler/state` trước. `backup/` có dữ liệu khách hàng, không bao giờ commit.
+- **Luôn commit**: xong mỗi việc nhỏ là commit (Conventional Commits) và push; chỉ `git add` file mình sửa.
+  Không để thay đổi nằm lâu chưa commit.
+- **Luôn cập nhật file này**: thêm quy định nghiệp vụ, lệnh, cấu hình hay bài học cần nhớ thì sửa `CLAUDE.md`
+  trong cùng commit với code.
+- Người mới tự deploy lên tài khoản Cloudflare riêng: xem `web/README.md`.
+
 ## Cấu trúc
 - `web/` — ứng dụng chính (Astro + Cloudflare, Drizzle/D1, vitest). Hướng dẫn riêng cho agent: `web/AGENTS.md`.
 - `vba-src/`, `vba-patch/` — bản Excel VBA cũ (tham chiếu, không phải nơi phát triển chính).
